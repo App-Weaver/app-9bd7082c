@@ -75,10 +75,12 @@ export function PaytableModal({
               </h3>
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/90">
-              Land <strong>6+ Gold Balls</strong> on 1¢/2¢ or{" "}
-              <strong className="text-amber-300">5+ Gold Balls on 5¢/10¢</strong> to lock
-              matching Top Matrix prizes and earn 3 respins. Each new Gold Ball resets respins to 3.
-              Lock all 15 spots to win the <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
+              <strong>Golden Coins</strong> appear as their own icon on the reels and reveal
+              matching positions on the Top Prize Matrix. Land{" "}
+              <strong>6+ Golden Coins</strong> on 1¢/2¢ or{" "}
+              <strong className="text-amber-300">5+ Golden Coins on 5¢/10¢</strong> to launch the
+              Top Prize Matrix game with dynamic per-space prize reels and 3 respins. Lock all 15
+              spots to win the <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
             </p>
           </div>
           <div className="rounded-xl border border-emerald-400/40 bg-emerald-900/40 p-3">
@@ -94,7 +96,7 @@ export function PaytableModal({
               <strong>3 Wilds = 8</strong>, <strong>4 Wilds = 13</strong>,{" "}
               <strong>5 Wilds = 18</strong> Free Spins. Retrigger during Free Games:{" "}
               <strong>2W=+5, 3W=+8, 4W=+13, 5W=+18</strong>. Exclusively during Free Games,{" "}
-              <strong className="text-amber-300">every Wild also counts as a Gold Ball</strong>!
+              <strong className="text-amber-300">every Wild also counts as a Golden Coin</strong>!
             </p>
           </div>
         </div>

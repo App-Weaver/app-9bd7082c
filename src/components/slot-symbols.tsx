@@ -107,6 +107,77 @@ export function SlotSymbolArt({
         </svg>
       );
 
+    case "GOLD_COIN":
+      return (
+        <svg viewBox="0 0 100 84" className={className} aria-label="Golden Coin">
+          <defs>
+            <radialGradient id="coinFaceGrad" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#FFFBEB" />
+              <stop offset="28%" stopColor="#FDE047" />
+              <stop offset="68%" stopColor="#D97706" />
+              <stop offset="100%" stopColor="#78350F" />
+            </radialGradient>
+            <linearGradient id="coinRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="50%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#92400E" />
+            </linearGradient>
+          </defs>
+          {/* Outer milled gold coin rim */}
+          <circle
+            cx="50"
+            cy="42"
+            r="34"
+            fill="url(#coinRimGrad)"
+            stroke="#FEF08A"
+            strokeWidth="3"
+          />
+          {/* Inner embossed face */}
+          <circle
+            cx="50"
+            cy="42"
+            r="27"
+            fill="url(#coinFaceGrad)"
+            stroke="#92400E"
+            strokeWidth="2"
+          />
+          <circle
+            cx="50"
+            cy="42"
+            r="23"
+            fill="none"
+            stroke="#FEF9C3"
+            strokeWidth="1.2"
+            strokeDasharray="3 2.5"
+            opacity="0.75"
+          />
+          {/* Specular gloss highlight */}
+          <ellipse
+            cx="39"
+            cy="28"
+            rx="11"
+            ry="5.5"
+            transform="rotate(-24 39 28)"
+            fill="#FFFFFF"
+            opacity="0.55"
+          />
+          {/* Embossed Dollar Emblem */}
+          <text
+            x="50"
+            y="53"
+            textAnchor="middle"
+            fontSize="32"
+            fontWeight="900"
+            fill="#451A03"
+            stroke="#FEF08A"
+            strokeWidth="0.9"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+          >
+            $
+          </text>
+        </svg>
+      );
+
     case "RED7":
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Red 7">

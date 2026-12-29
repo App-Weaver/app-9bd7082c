@@ -6,6 +6,7 @@ import type {
   LineWin,
   ProgressiveState,
   ReelCell,
+  SpacePrizeReel,
   SpinStats,
   TopPrizeCell,
 } from "./slot-engine";
@@ -25,6 +26,8 @@ export interface SavedHoldAndSpinState {
   lockedCount: number;
   fromFreeGames: boolean;
   bannerText: string;
+  /** Dynamically generated per-space prize reels for this Top Prize Matrix game */
+  prizeReels?: SpacePrizeReel[][];
 }
 
 export interface SavedGameSnapshot {

@@ -1,5 +1,6 @@
 export type SymbolId =
   | "WILD"
+  | "GOLD_COIN"
   | "RED7"
   | "BLUE7BAR"
   | "BAR3"
@@ -84,6 +85,7 @@ export const PAYLINE_COLORS: readonly string[] = [
 // Multipliers of Total Bet (Left-to-Right)
 export const PAYTABLE: Record<SymbolId, Partial<Record<2 | 3 | 4 | 5, number>>> = {
   WILD: { 3: 0.5, 4: 2.0, 5: 10.0 },
+  GOLD_COIN: {},
   RED7: { 2: 0.1, 3: 0.4, 4: 1.5, 5: 5.0 },
   BLUE7BAR: { 3: 0.3, 4: 1.0, 5: 3.0 },
   BAR3: { 3: 0.25, 4: 0.8, 5: 2.5 },
@@ -105,6 +107,7 @@ export const MIXED_BAR_PAYS: Record<3 | 4 | 5, number> = {
 
 export const SYMBOL_LABELS: Record<SymbolId | "MIXED_BAR", string> = {
   WILD: "WILD Emblem",
+  GOLD_COIN: "Golden Coin",
   RED7: "Red 7",
   BLUE7BAR: "Blue 7 w/ Bar",
   BAR3: "Triple Bar",
@@ -121,110 +124,110 @@ export const SYMBOL_LABELS: Record<SymbolId | "MIXED_BAR", string> = {
 
 /**
  * 48-stop circular virtual reel strips per reel (~94% RTP):
+ * - Standalone GOLD_COIN icons (never overlaid onto 7s, Bars, or Fruits)
  * - Spaced Wilds calibrated for ~1 in 115 base Free Games trigger rate
  * - 2-3 high vertical stacks of Red 7s and Bars
- * - ~58-60% Fruit stops (28 stops per 48-stop strip)
  */
 export const REEL_STRIPS: readonly (readonly SymbolId[])[] = [
-  // Reel 1 (48 stops: 1 WILD, 19 high/bar stacks, 28 fruit = 58.3%)
+  // Reel 1 (48 stops: 1 WILD, 6 GOLD_COIN, 19 high/bar stacks, 22 fruit)
   [
     "WILD",
-    "LEMON", "CHERRIES", "PLUM",
+    "LEMON", "GOLD_COIN", "PLUM",
     "RED7", "RED7", "RED7",
-    "ORANGE", "GRAPES", "WATERMELON", "LEMON",
+    "ORANGE", "GRAPES", "GOLD_COIN", "LEMON",
     "BAR3", "BAR3", "BAR3",
-    "CHERRIES", "PLUM", "ORANGE",
+    "CHERRIES", "PLUM", "GOLD_COIN",
     "BAR1", "BAR1", "BAR1",
     "LEMON", "CHERRIES", "WATERMELON", "GRAPES", "PLUM",
     "BLUE7BAR", "BLUE7BAR", "BLUE7BAR",
-    "ORANGE", "LEMON", "CHERRIES",
+    "GOLD_COIN", "GOLD_COIN", "CHERRIES",
     "BAR2", "BAR2", "BAR2",
     "GRAPES", "PLUM", "WATERMELON", "ORANGE",
     "BAR1", "BAR1",
-    "LEMON", "CHERRIES", "PLUM", "ORANGE",
+    "LEMON", "GOLD_COIN", "PLUM", "ORANGE",
     "RED7", "RED7",
     "WATERMELON", "GRAPES",
   ],
 
-  // Reel 2 (48 stops: 2 spaced WILDs, 18 high/bar stacks, 28 fruit = 58.3%)
+  // Reel 2 (48 stops: 2 spaced WILDs, 6 GOLD_COIN, 18 high/bar stacks, 22 fruit)
   [
     "WILD",
-    "CHERRIES", "LEMON", "ORANGE",
+    "CHERRIES", "GOLD_COIN", "ORANGE",
     "BAR2", "BAR2", "BAR2",
-    "PLUM", "GRAPES", "WATERMELON", "CHERRIES",
+    "PLUM", "GRAPES", "WATERMELON", "GOLD_COIN",
     "RED7", "RED7", "RED7",
     "LEMON", "ORANGE", "PLUM",
     "BAR1", "BAR1", "BAR1",
-    "WATERMELON", "CHERRIES", "LEMON", "ORANGE",
+    "GOLD_COIN", "GOLD_COIN", "LEMON", "ORANGE",
     "WILD",
     "GRAPES", "PLUM", "CHERRIES",
     "BLUE7BAR", "BLUE7BAR", "BLUE7BAR",
-    "LEMON", "WATERMELON", "ORANGE",
+    "LEMON", "GOLD_COIN", "ORANGE",
     "BAR3", "BAR3", "BAR3",
     "PLUM", "CHERRIES", "LEMON", "GRAPES",
-    "ORANGE", "WATERMELON", "PLUM",
+    "ORANGE", "GOLD_COIN", "PLUM",
     "RED7", "RED7", "RED7",
     "CHERRIES",
   ],
 
-  // Reel 3 (48 stops: 2 spaced WILDs, 18 high/bar stacks, 28 fruit = 58.3%)
+  // Reel 3 (48 stops: 2 spaced WILDs, 6 GOLD_COIN, 18 high/bar stacks, 22 fruit)
   [
     "WILD",
-    "ORANGE", "CHERRIES", "LEMON",
+    "ORANGE", "GOLD_COIN", "LEMON",
     "BAR3", "BAR3", "BAR3",
-    "WATERMELON", "PLUM", "GRAPES", "LEMON",
+    "WATERMELON", "PLUM", "GOLD_COIN", "LEMON",
     "BAR1", "BAR1", "BAR1",
     "CHERRIES", "ORANGE", "PLUM",
     "RED7", "RED7", "RED7",
-    "LEMON", "WATERMELON", "CHERRIES", "GRAPES",
+    "GOLD_COIN", "GOLD_COIN", "CHERRIES", "GRAPES",
     "WILD",
     "PLUM", "ORANGE", "LEMON",
     "BAR2", "BAR2", "BAR2",
-    "CHERRIES", "WATERMELON", "PLUM",
+    "CHERRIES", "GOLD_COIN", "PLUM",
     "BLUE7BAR", "BLUE7BAR", "BLUE7BAR",
     "ORANGE", "LEMON", "CHERRIES", "PLUM",
-    "GRAPES", "WATERMELON", "ORANGE",
+    "GRAPES", "GOLD_COIN", "ORANGE",
     "RED7", "RED7", "RED7",
     "LEMON",
   ],
 
-  // Reel 4 (48 stops: 2 spaced WILDs, 18 high/bar stacks, 28 fruit = 58.3%)
+  // Reel 4 (48 stops: 2 spaced WILDs, 6 GOLD_COIN, 18 high/bar stacks, 22 fruit)
   [
     "WILD",
-    "PLUM", "LEMON", "CHERRIES",
+    "PLUM", "GOLD_COIN", "CHERRIES",
     "BLUE7BAR", "BLUE7BAR", "BLUE7BAR",
-    "ORANGE", "WATERMELON", "GRAPES", "CHERRIES",
+    "ORANGE", "WATERMELON", "GOLD_COIN", "CHERRIES",
     "BAR2", "BAR2", "BAR2",
     "LEMON", "PLUM", "ORANGE",
     "BAR3", "BAR3", "BAR3",
-    "CHERRIES", "GRAPES", "LEMON", "WATERMELON",
+    "GOLD_COIN", "GOLD_COIN", "LEMON", "WATERMELON",
     "WILD",
     "ORANGE", "PLUM", "CHERRIES",
     "RED7", "RED7", "RED7",
-    "LEMON", "GRAPES", "WATERMELON",
+    "LEMON", "GOLD_COIN", "WATERMELON",
     "BAR1", "BAR1", "BAR1",
     "CHERRIES", "ORANGE", "PLUM", "LEMON",
-    "WATERMELON", "GRAPES", "CHERRIES",
+    "WATERMELON", "GOLD_COIN", "CHERRIES",
     "RED7", "RED7", "RED7",
     "ORANGE",
   ],
 
-  // Reel 5 (48 stops: 1 WILD, 19 high/bar stacks, 28 fruit = 58.3%)
+  // Reel 5 (48 stops: 1 WILD, 6 GOLD_COIN, 19 high/bar stacks, 22 fruit)
   [
     "WILD",
-    "GRAPES", "LEMON", "CHERRIES",
+    "GRAPES", "GOLD_COIN", "CHERRIES",
     "RED7", "RED7", "RED7",
-    "PLUM", "ORANGE", "WATERMELON", "CHERRIES",
+    "PLUM", "ORANGE", "GOLD_COIN", "CHERRIES",
     "BAR1", "BAR1", "BAR1",
-    "LEMON", "GRAPES", "PLUM",
+    "LEMON", "GRAPES", "GOLD_COIN",
     "BAR3", "BAR3", "BAR3",
     "ORANGE", "CHERRIES", "LEMON", "WATERMELON", "PLUM",
     "BLUE7BAR", "BLUE7BAR", "BLUE7BAR",
-    "CHERRIES", "ORANGE", "LEMON",
+    "GOLD_COIN", "GOLD_COIN", "LEMON",
     "BAR2", "BAR2", "BAR2",
     "GRAPES", "WATERMELON", "PLUM", "CHERRIES",
     "BAR1", "BAR1",
-    "LEMON", "ORANGE", "GRAPES", "PLUM",
+    "LEMON", "GOLD_COIN", "GRAPES", "PLUM",
     "RED7", "RED7",
     "CHERRIES", "WATERMELON",
   ],
@@ -238,6 +241,11 @@ export interface TopPrizeCell {
   credits: number;
   label: string;
 }
+
+/** Dynamically generated mini prize reel for a single Top Prize Matrix space */
+export type SpacePrizeReel = TopPrizeCell[];
+
+export const PRIZE_REEL_STOPS = 10;
 
 export interface ReelCell {
   symbol: SymbolId;
@@ -429,13 +437,103 @@ export function spinReelStops(): [number, number, number, number, number] {
   ];
 }
 
+function rollWeightedPrizeCell(
+  betMult: BetMultiplier,
+  allowMajor: boolean,
+): TopPrizeCell {
+  if (allowMajor && Math.random() < 0.01) {
+    return { kind: "MAJOR", credits: 0, label: "MAJOR" };
+  }
+  const r = Math.random() * 0.99;
+  if (r < 0.7) {
+    const base = SMALL_CASH_OPTIONS[Math.floor(Math.random() * SMALL_CASH_OPTIONS.length)];
+    const credits = base * betMult;
+    return { kind: "SMALL", credits, label: `${credits}` };
+  }
+  if (r < 0.9) {
+    const base = MEDIUM_CASH_OPTIONS[Math.floor(Math.random() * MEDIUM_CASH_OPTIONS.length)];
+    const credits = base * betMult;
+    return { kind: "MEDIUM", credits, label: `${credits}` };
+  }
+  if (r < 0.96) {
+    const credits = getMiniCredits();
+    return { kind: "MINI", credits, label: "MINI" };
+  }
+  const credits = getMinorCredits();
+  return { kind: "MINOR", credits, label: "MINOR" };
+}
+
+/**
+ * Dynamically generate an individual prize reel for every [col][row] space
+ * whenever a new Top Prize Matrix (Hold & Spin) bonus game begins.
+ * Each space gets its own freshly randomized reel of cash prizes & jackpots.
+ */
+export function generateDynamicSpacePrizeReels(
+  betMult: BetMultiplier,
+  locked: boolean[][],
+  currentTopMatrix: TopPrizeCell[][],
+): SpacePrizeReel[][] {
+  let boardAlreadyHasMajor = false;
+  for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 3; r++) {
+      if (locked[c][r] && currentTopMatrix[c][r]?.kind === "MAJOR") {
+        boardAlreadyHasMajor = true;
+      }
+    }
+  }
+
+  // Pick at most one unlocked space that may include a MAJOR stop on its reel
+  const unlockedCoords: [number, number][] = [];
+  for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 3; r++) {
+      if (!locked[c][r]) unlockedCoords.push([c, r]);
+    }
+  }
+  const majorReelCoord =
+    !boardAlreadyHasMajor && unlockedCoords.length > 0 && Math.random() < 0.15
+      ? unlockedCoords[Math.floor(Math.random() * unlockedCoords.length)]
+      : null;
+
+  const reels: SpacePrizeReel[][] = [];
+  for (let col = 0; col < 5; col++) {
+    const colReels: SpacePrizeReel[] = [];
+    for (let row = 0; row < 3; row++) {
+      const strip: TopPrizeCell[] = [];
+      if (locked[col][row]) {
+        strip.push(currentTopMatrix[col][row]);
+      }
+      const isMajorCandidate =
+        majorReelCoord !== null && majorReelCoord[0] === col && majorReelCoord[1] === row;
+      let placedMajorOnStrip = false;
+
+      while (strip.length < PRIZE_REEL_STOPS) {
+        if (isMajorCandidate && !placedMajorOnStrip && strip.length === PRIZE_REEL_STOPS - 1) {
+          strip.push({ kind: "MAJOR", credits: 0, label: "MAJOR" });
+          placedMajorOnStrip = true;
+        } else {
+          const cell = rollWeightedPrizeCell(betMult, false);
+          strip.push(cell);
+        }
+      }
+
+      // Shuffle unlocked space reels so every space has a distinct stop order
+      if (!locked[col][row]) {
+        for (let i = strip.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [strip[i], strip[j]] = [strip[j], strip[i]];
+        }
+      }
+      colReels.push(strip);
+    }
+    reels.push(colReels);
+  }
+  return reels;
+}
+
 export function buildGridFromStops(
   stops: [number, number, number, number, number],
   isFreeGames: boolean,
-  denomCents: DenomCents = 1,
 ): ReelCell[][] {
-  // 13.5% on 1c/2c (~1 in 105 at 6+ balls); 10.5% on 5c/10c (~1 in 45 at 5+ balls)
-  const ballChance = denomCents >= 5 ? 0.105 : BASE_GOLD_BALL_CHANCE;
   const grid: ReelCell[][] = [];
   for (let col = 0; col < 5; col++) {
     const strip = REEL_STRIPS[col];
@@ -444,13 +542,9 @@ export function buildGridFromStops(
     const column: ReelCell[] = [];
     for (let row = 0; row < 3; row++) {
       const symbol = strip[(stop + row) % len];
-      let hasGoldBall = false;
-      if (symbol === "WILD") {
-        // Exclusively during Free Games, every Wild also counts as a Gold Ball
-        hasGoldBall = isFreeGames;
-      } else {
-        hasGoldBall = Math.random() < ballChance;
-      }
+      // Golden Coins are their own standalone icon on the reel (never added onto 7s, Bars, or Fruits).
+      // Exclusively during Free Games, Wilds also count as Golden Coins toward triggering Hold & Spin.
+      const hasGoldBall = symbol === "GOLD_COIN" || (symbol === "WILD" && isFreeGames);
       column.push({ symbol, hasGoldBall });
     }
     grid.push(column);
@@ -496,9 +590,9 @@ export function evaluatePayline(
     }
   }
 
-  // 2. Pure non-Wild symbol match (with WILD substitution)
+  // 2. Pure non-Wild symbol match (with WILD substitution; GOLD_COIN does not pay on lines)
   const firstNonWild = syms.find((s) => s !== "WILD");
-  if (firstNonWild) {
+  if (firstNonWild && firstNonWild !== "GOLD_COIN") {
     let pureCount = 0;
     for (let c = 0; c < 5; c++) {
       if (syms[c] === firstNonWild || syms[c] === "WILD") pureCount++;
@@ -624,7 +718,7 @@ export function performSpin(
   isFreeGames: boolean,
 ): SpinOutcome {
   const stops = spinReelStops();
-  const grid = buildGridFromStops(stops, isFreeGames, denomCents);
+  const grid = buildGridFromStops(stops, isFreeGames);
   return evaluateSpinGrid(stops, grid, denomCents, betMult, isFreeGames);
 }
 
@@ -636,7 +730,7 @@ export function buildForcedSpin(
   isFreeGames: boolean,
 ): SpinOutcome {
   const stops = spinReelStops();
-  const grid = buildGridFromStops(stops, isFreeGames, denomCents);
+  const grid = buildGridFromStops(stops, isFreeGames);
 
   if (forceType === "WILDS_3" || forceType === "WILDS_4" || forceType === "WILDS_5") {
     const targetWilds = forceType === "WILDS_3" ? 3 : forceType === "WILDS_4" ? 4 : 5;
@@ -644,8 +738,7 @@ export function buildForcedSpin(
     for (let c = 0; c < 5; c++) {
       for (let r = 0; r < 3; r++) {
         if (grid[c][r].symbol === "WILD") {
-          grid[c][r].symbol = "LEMON";
-          grid[c][r].hasGoldBall = false;
+          grid[c][r] = { symbol: "LEMON", hasGoldBall: false };
         }
       }
     }
@@ -656,16 +749,17 @@ export function buildForcedSpin(
   } else if (forceType === "BALLS_5" || forceType === "BALLS_6" || forceType === "BLACKOUT_15") {
     const targetBalls =
       forceType === "BALLS_5" ? 5 : forceType === "BALLS_6" ? 6 : 15;
-    // Clear gold balls first
+    // Clear existing Golden Coins / Free-Game Wilds first so count is exact
     for (let c = 0; c < 5; c++) {
       for (let r = 0; r < 3; r++) {
-        grid[c][r].hasGoldBall = false;
-        if (grid[c][r].symbol === "WILD" && !isFreeGames) {
-          grid[c][r].symbol = "RED7";
+        if (grid[c][r].symbol === "GOLD_COIN" || grid[c][r].symbol === "WILD") {
+          grid[c][r] = { symbol: "RED7", hasGoldBall: false };
+        } else {
+          grid[c][r].hasGoldBall = false;
         }
       }
     }
-    // Place targetBalls gold balls across cells
+    // Place targetBalls standalone GOLD_COIN icons across cells
     const coords: [number, number][] = [];
     for (let c = 0; c < 5; c++) {
       for (let r = 0; r < 3; r++) coords.push([c, r]);
@@ -679,34 +773,46 @@ export function buildForcedSpin(
     }
     for (let i = 0; i < targetBalls; i++) {
       const [c, r] = coords[i];
-      grid[c][r].hasGoldBall = true;
+      grid[c][r] = { symbol: "GOLD_COIN", hasGoldBall: true };
     }
   }
 
   return evaluateSpinGrid(stops, grid, denomCents, betMult, isFreeGames);
 }
 
-/** Run one Hold & Spin respin step on unlocked coordinates */
-export function runHoldAndSpinStep(locked: boolean[][]): {
+/** Run one Hold & Spin respin step on unlocked coordinates, spinning each space's dynamic prize reel */
+export function runHoldAndSpinStep(
+  locked: boolean[][],
+  topMatrix?: TopPrizeCell[][],
+  prizeReels?: SpacePrizeReel[][],
+): {
   newBalls: [number, number][];
   nextLocked: boolean[][];
+  nextTopMatrix: TopPrizeCell[][] | undefined;
   totalLocked: number;
 } {
   let currentlyLocked = 0;
+  let majorAlreadyLocked = false;
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
-      if (locked[c][r]) currentlyLocked++;
+      if (locked[c][r]) {
+        currentlyLocked++;
+        if (topMatrix && topMatrix[c][r]?.kind === "MAJOR") {
+          majorAlreadyLocked = true;
+        }
+      }
     }
   }
 
   const nextLocked = locked.map((col) => [...col]);
+  const nextTopMatrix = topMatrix ? topMatrix.map((col) => [...col]) : undefined;
   const newBalls: [number, number][] = [];
   const unlockedCount = 15 - currentlyLocked;
   if (unlockedCount <= 0) {
-    return { newBalls, nextLocked, totalLocked: currentlyLocked };
+    return { newBalls, nextLocked, nextTopMatrix, totalLocked: currentlyLocked };
   }
 
-  // Per-respin probability of landing a ball: 18% (dropping to 12% once 12+ spots locked),
+  // Per-respin probability of landing a coin: 18% (dropping to 12% once 12+ spots locked),
   // distributed evenly across unlocked coordinates.
   const targetRespinChance =
     currentlyLocked >= 12 ? HOLD_SPIN_BALL_CHANCE_HIGH : HOLD_SPIN_BALL_CHANCE;
@@ -719,12 +825,24 @@ export function runHoldAndSpinStep(locked: boolean[][]): {
           nextLocked[c][r] = true;
           currentlyLocked++;
           newBalls.push([c, r]);
+          if (nextTopMatrix && prizeReels && prizeReels[c]?.[r]?.length) {
+            const strip = prizeReels[c][r];
+            const eligible = majorAlreadyLocked
+              ? strip.filter((cell) => cell.kind !== "MAJOR")
+              : strip;
+            const pool = eligible.length > 0 ? eligible : strip;
+            const landed = pool[Math.floor(Math.random() * pool.length)];
+            nextTopMatrix[c][r] = landed;
+            if (landed.kind === "MAJOR") {
+              majorAlreadyLocked = true;
+            }
+          }
         }
       }
     }
   }
 
-  return { newBalls, nextLocked, totalLocked: currentlyLocked };
+  return { newBalls, nextLocked, nextTopMatrix, totalLocked: currentlyLocked };
 }
 
 export function calculateHoldAndSpinPayout(
@@ -786,11 +904,14 @@ function resolveHoldAndSpinHeadless(
   grid: ReelCell[][],
   topMatrix: TopPrizeCell[][],
   denomCents: DenomCents,
+  betMult: BetMultiplier,
   progressives: ProgressiveState,
 ): { totalCents: number; nextProgressives: ProgressiveState } {
   let locked: boolean[][] = Array.from({ length: 5 }, (_, c) =>
     Array.from({ length: 3 }, (_, r) => grid[c][r].hasGoldBall),
   );
+  let activeMatrix = topMatrix.map((col) => [...col]);
+  const prizeReels = generateDynamicSpacePrizeReels(betMult, locked, activeMatrix);
   let lockedCount = 0;
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
@@ -800,8 +921,11 @@ function resolveHoldAndSpinHeadless(
 
   let respins = 3;
   while (respins > 0 && lockedCount < 15) {
-    const step = runHoldAndSpinStep(locked);
+    const step = runHoldAndSpinStep(locked, activeMatrix, prizeReels);
     locked = step.nextLocked;
+    if (step.nextTopMatrix) {
+      activeMatrix = step.nextTopMatrix;
+    }
     lockedCount = step.totalLocked;
     if (step.newBalls.length > 0) {
       respins = 3;
@@ -810,7 +934,7 @@ function resolveHoldAndSpinHeadless(
     }
   }
 
-  const res = calculateHoldAndSpinPayout(locked, topMatrix, denomCents, progressives);
+  const res = calculateHoldAndSpinPayout(locked, activeMatrix, denomCents, progressives);
   return { totalCents: res.totalCents, nextProgressives: res.nextProgressives };
 }
 
@@ -861,7 +985,13 @@ export function simulateSpinsHeadless(
     // Hold & Spin from base
     if (outcome.triggersHoldAndSpin) {
       stats.holdAndSpinTriggers += 1;
-      const hs = resolveHoldAndSpinHeadless(outcome.grid, topMatrix, denomCents, progressives);
+      const hs = resolveHoldAndSpinHeadless(
+        outcome.grid,
+        topMatrix,
+        denomCents,
+        betMult,
+        progressives,
+      );
       progressives = hs.nextProgressives;
       stats.holdAndSpinWonCents += hs.totalCents;
       roundWinCents += hs.totalCents;
@@ -885,7 +1015,13 @@ export function simulateSpinsHeadless(
         }
         if (fgOutcome.triggersHoldAndSpin) {
           stats.holdAndSpinTriggers += 1;
-          const hs = resolveHoldAndSpinHeadless(fgOutcome.grid, fgMatrix, denomCents, progressives);
+          const hs = resolveHoldAndSpinHeadless(
+            fgOutcome.grid,
+            fgMatrix,
+            denomCents,
+            betMult,
+            progressives,
+          );
           progressives = hs.nextProgressives;
           stats.holdAndSpinWonCents += hs.totalCents;
           roundWinCents += hs.totalCents;

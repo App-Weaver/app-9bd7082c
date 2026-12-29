@@ -13,6 +13,7 @@ import {
   formatAmount,
   formatCredits,
   formatMoney,
+  generateDynamicSpacePrizeReels,
   generateTopMatrix,
   getHoldSpinThreshold,
   getMiniCents,
@@ -33,6 +34,7 @@ import {
   type LineWin,
   type ProgressiveState,
   type ReelCell,
+  type SpacePrizeReel,
   type SpinOutcome,
   type SpinStats,
   type TopPrizeCell,
@@ -61,6 +63,7 @@ interface HoldAndSpinState {
   lockedCount: number;
   fromFreeGames: boolean;
   bannerText: string;
+  prizeReels: SpacePrizeReel[][];
 }
 
 interface Particle {
@@ -88,13 +91,13 @@ function createInitialGrid(): ReelCell[][] {
     ],
     [
       { symbol: "CHERRIES", hasGoldBall: false },
-      { symbol: "RED7", hasGoldBall: true },
+      { symbol: "GOLD_COIN", hasGoldBall: true },
       { symbol: "BAR2", hasGoldBall: false },
     ],
     [
       { symbol: "BLUE7BAR", hasGoldBall: false },
       { symbol: "WILD", hasGoldBall: false },
-      { symbol: "WATERMELON", hasGoldBall: true },
+      { symbol: "GOLD_COIN", hasGoldBall: true },
     ],
     [
       { symbol: "GRAPES", hasGoldBall: false },
@@ -103,7 +106,7 @@ function createInitialGrid(): ReelCell[][] {
     ],
     [
       { symbol: "PLUM", hasGoldBall: false },
-      { symbol: "BAR3", hasGoldBall: true },
+      { symbol: "GOLD_COIN", hasGoldBall: true },
       { symbol: "LEMON", hasGoldBall: false },
     ],
   ];
@@ -141,6 +144,7 @@ export function SlotMachine() {
   );
   const [shakeActive, setShakeActive] = useState(false);
   const [particles, setParticles] = useState<Particle[]>([]);
+  const [prizeReelTick, setPrizeReelTick] = useState(0);
 
   // Bonus states
   const [freeGamesLeft, setFreeGamesLeft] = useState<number>(0);
@@ -218,7 +222,21 @@ export function SlotMachine() {
       setLastWinCents(snap.lastWinCents ?? 0);
       setFreeGamesLeft(snap.freeGamesLeft ?? 0);
       setFreeGamesTotalWinCents(snap.freeGamesTotalWinCents ?? 0);
-      setHoldSpin(snap.holdSpin ?? null);
+      setHoldSpin(
+        snap.holdSpin
+          ? {
+              ...snap.holdSpin,
+              prizeReels:
+                snap.holdSpin.prizeReels && snap.holdSpin.prizeReels.length === 5
+                  ? snap.holdSpin.prizeReels
+                  : generateDynamicSpacePrizeReels(
+                      snap.betMult,
+                      snap.holdSpin.locked,
+                      snap.topMatrix,
+                    ),
+            }
+          : null,
+      );
       setPhase(snap.holdSpin ? "HOLD_AND_SPIN" : "IDLE");
       setStats(snap.stats);
       setIsDebugSession(Boolean(snap.isDebugSession));
@@ -392,12 +410,12 @@ export function SlotMachine() {
         }
         setCelebrationOverlay({
           title: wasFreeGame ? "FREE GAMES RETRIGGER!" : "WILD FREE GAMES!",
-          subtitle: `+${outcome.freeGamesAwarded} FREE SPINS • WILDS COUNT AS GOLD BALLS!`,
+          subtitle: `+${outcome.freeGamesAwarded} FREE SPINS • WILDS COUNT AS GOLDEN COINS!`,
         });
         schedule(() => setCelebrationOverlay(null), 1900);
       }
 
-      // Handle Hold & Spin trigger
+      // Handle Hold & Spin (Top Prize Matrix) trigger
       if (outcome.triggersHoldAndSpin) {
         const locked = outcome.grid.map((col) => col.map((cell) => cell.hasGoldBall));
         let lockedCount = 0;
@@ -406,6 +424,8 @@ export function SlotMachine() {
             if (locked[c][r]) lockedCount++;
           }
         }
+        // Build fresh dynamically generated per-space prize reels for this new bonus game
+        const dynamicReels = generateDynamicSpacePrizeReels(betMult, locked, matrix);
         slotAudio.playBonusTrigger("hold-spin");
         triggerShake();
         spawnParticles(28);
@@ -417,13 +437,14 @@ export function SlotMachine() {
           respinsLeft: 3,
           lockedCount,
           fromFreeGames: wasFreeGame,
-          bannerText: `${lockedCount} GOLD BALLS LOCKED! 3 RESPINS — TAP RESPIN!`,
+          bannerText: `${lockedCount} GOLDEN COINS LOCKED! 3 RESPINS — TAP RESPIN!`,
+          prizeReels: dynamicReels,
         });
         setPhase("HOLD_AND_SPIN");
-        setStatusBanner("MAKE THAT MOOLAH HOLD & SPIN TRIGGERED!");
+        setStatusBanner("TOP PRIZE MATRIX BONUS TRIGGERED!");
         setCelebrationOverlay({
-          title: "HOLD & SPIN BONUS!",
-          subtitle: `${lockedCount} PRIZES LOCKED • LOCK ALL 15 FOR GRAND!`,
+          title: "TOP PRIZE MATRIX BONUS!",
+          subtitle: `${lockedCount} PRIZES LOCKED • DYNAMIC REELS ACTIVE!`,
         });
         schedule(() => setCelebrationOverlay(null), 1900);
         return;
@@ -441,14 +462,14 @@ export function SlotMachine() {
           `${outcome.lineWins.length} WINNING ${outcome.lineWins.length === 1 ? "LINE" : "LINES"} • WON ${formatAmount(lineWinCents, denomCents, displayMode)}!`,
         );
       } else if (wasFreeGame) {
-        setStatusBanner("FREE GAMES ACTIVE — WILDS COUNT AS GOLD BALLS!");
+        setStatusBanner("FREE GAMES ACTIVE — WILDS COUNT AS GOLDEN COINS!");
       } else {
         setStatusBanner("SPIN AGAIN TO MAKE THAT MOOLAH!");
       }
 
       setPhase("IDLE");
     },
-    [denomCents, displayMode, schedule, spawnParticles, triggerShake, updateVipMeta],
+    [betMult, denomCents, displayMode, schedule, spawnParticles, triggerShake, updateVipMeta],
   );
 
   // Start a normal, Free Game, or Forced spin
@@ -651,7 +672,11 @@ export function SlotMachine() {
     slotAudio.playSpinStart();
 
     schedule(() => {
-      const step = runHoldAndSpinStep(holdSpin.locked);
+      const step = runHoldAndSpinStep(holdSpin.locked, topMatrix, holdSpin.prizeReels);
+      const activeMatrix = step.nextTopMatrix ?? topMatrix;
+      if (step.nextTopMatrix) {
+        setTopMatrix(step.nextTopMatrix);
+      }
       const gotNew = step.newBalls.length > 0;
       const nextRespins = gotNew ? 3 : holdSpin.respinsLeft - 1;
 
@@ -667,7 +692,7 @@ export function SlotMachine() {
         // Hold & Spin finished — award sum of locked Top Matrix prizes + GRAND if 15/15
         const payout = calculateHoldAndSpinPayout(
           step.nextLocked,
-          topMatrix,
+          activeMatrix,
           denomCents,
           progressives,
         );
@@ -725,7 +750,7 @@ export function SlotMachine() {
           lockedCount: step.totalLocked,
           respinsLeft: nextRespins,
           bannerText: gotNew
-            ? `+${step.newBalls.length} GOLD ${step.newBalls.length === 1 ? "BALL" : "BALLS"} LOCKED! RESPINS RESET TO 3!`
+            ? `+${step.newBalls.length} GOLDEN ${step.newBalls.length === 1 ? "COIN" : "COINS"} LOCKED! RESPINS RESET TO 3!`
             : `${nextRespins} ${nextRespins === 1 ? "RESPIN" : "RESPINS"} LEFT — ${15 - step.totalLocked} TO GRAND!`,
         });
         setPhase("HOLD_AND_SPIN");
@@ -744,6 +769,15 @@ export function SlotMachine() {
     triggerShake,
     updateVipMeta,
   ]);
+
+  // Cycle per-space dynamic prize reels smoothly during Hold & Spin respins
+  useEffect(() => {
+    if (phase !== "HOLD_SPINNING") return;
+    const id = setInterval(() => {
+      setPrizeReelTick((t) => t + 1);
+    }, 65);
+    return () => clearInterval(id);
+  }, [phase]);
 
   // Auto-spin & automatic bonus flow
   useEffect(() => {
@@ -1159,7 +1193,7 @@ export function SlotMachine() {
             }`}
           >
             <GoldBallBadge size="sm" />
-            <span>5+ GOLD BALLS TRIGGER ON 5¢ &amp; 10¢!</span>
+            <span>5+ GOLDEN COINS TRIGGER ON 5¢ &amp; 10¢!</span>
             {denomCents >= 5 && (
               <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-emerald-950">
                 ACTIVE
@@ -1178,7 +1212,7 @@ export function SlotMachine() {
             </span>
           ) : (
             <span className="font-mono text-[10px] text-emerald-300/80">
-              30 LINES • {holdThreshold}+ BALLS
+              30 LINES • {holdThreshold}+ COINS
             </span>
           )}
         </div>
@@ -1187,18 +1221,34 @@ export function SlotMachine() {
         <div className="px-2.5 pt-2 pb-1.5 sm:px-3">
           <div className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-amber-300/85 uppercase">
             <span>Top Prize Matrix</span>
-            <span>Match Gold Ball Coordinates Below</span>
+            <span>
+              {holdSpin
+                ? "Dynamic Per-Space Prize Reels Active"
+                : "Golden Coins Reveal Matching Prizes"}
+            </span>
           </div>
           <div className="grid grid-cols-5 gap-1 rounded-xl border-2 border-amber-500/50 bg-[#02150f] p-1.5 shadow-inner sm:gap-1.5">
             {[0, 1, 2].map((row) =>
               [0, 1, 2, 3, 4].map((col) => {
-                const cell = topMatrix[col][row];
                 const isLocked = holdSpin ? holdSpin.locked[col][row] : false;
-                const matchesBottomBall = !holdSpin && phase === "IDLE" && grid[col][row].hasGoldBall;
-                const isDimmed = Boolean(holdSpin) && !isLocked;
+                const isSpinningBonusReel =
+                  Boolean(holdSpin) && !isLocked && phase === "HOLD_SPINNING";
+                const matchesBottomCoin =
+                  !holdSpin && !reelSpinning[col] && grid[col][row].hasGoldBall;
 
-                const cellStyle =
-                  cell.kind === "MAJOR"
+                // Show prize value ONLY when matched by a Golden Coin (or locked/spinning in bonus)
+                const isRevealed = isLocked || isSpinningBonusReel || matchesBottomCoin;
+
+                // During Hold & Spin respin, each unlocked space spins through its own dynamic prize reel
+                const spaceReel = holdSpin?.prizeReels?.[col]?.[row];
+                const cell: TopPrizeCell =
+                  isSpinningBonusReel && spaceReel && spaceReel.length > 0
+                    ? spaceReel[(prizeReelTick + col * 3 + row * 2) % spaceReel.length]
+                    : topMatrix[col][row];
+
+                const cellStyle = !isRevealed
+                  ? "border-emerald-900/70 bg-gradient-to-b from-[#041d16] to-[#02110c] text-emerald-700/60"
+                  : cell.kind === "MAJOR"
                     ? "border-blue-400/80 bg-gradient-to-b from-blue-700 via-blue-900 to-slate-950 text-amber-200"
                     : cell.kind === "MINOR"
                       ? "border-emerald-400/75 bg-gradient-to-b from-emerald-700 via-emerald-900 to-emerald-950 text-amber-200"
@@ -1222,28 +1272,45 @@ export function SlotMachine() {
                 return (
                   <div
                     key={`top-${col}-${row}`}
-                    className={`relative flex h-9 flex-col items-center justify-center rounded-lg border text-center transition-all duration-200 sm:h-11 ${cellStyle} ${
+                    className={`relative flex h-9 flex-col items-center justify-center overflow-hidden rounded-lg border text-center transition-all duration-200 sm:h-11 ${cellStyle} ${
                       isLocked
                         ? "scale-[1.03] border-amber-200 ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.75)]"
-                        : matchesBottomBall
-                          ? "border-amber-300 ring-1 ring-amber-300/80"
-                          : ""
-                    } ${isDimmed ? "opacity-40" : "opacity-100"}`}
+                        : isSpinningBonusReel
+                          ? "border-amber-400/75 shadow-[0_0_10px_rgba(251,191,36,0.35)]"
+                          : matchesBottomCoin
+                            ? "border-amber-300 ring-1 ring-amber-300/80 shadow-[0_0_10px_rgba(251,191,36,0.4)]"
+                            : ""
+                    }`}
                   >
-                    <span className="font-mono text-[10px] leading-none font-black sm:text-xs">
-                      {displayValue}
-                    </span>
-                    {(cell.kind === "MINI" || cell.kind === "MINOR") && (
-                      <span className="mt-0.5 font-mono text-[8px] leading-none text-amber-200/85 sm:text-[9px]">
-                        {displayMode === "DOLLARS"
-                          ? formatMoney(
-                              cell.kind === "MINOR"
-                                ? getMinorCents(denomCents)
-                                : getMiniCents(denomCents),
-                            )
-                          : `${formatCredits(
-                              cell.kind === "MINOR" ? getMinorCredits() : getMiniCredits(),
-                            )} CR`}
+                    {isRevealed ? (
+                      <div
+                        className={`flex flex-col items-center justify-center ${
+                          isSpinningBonusReel ? "animate-reel-spin" : ""
+                        }`}
+                      >
+                        <span className="font-mono text-[10px] leading-none font-black sm:text-xs">
+                          {displayValue}
+                        </span>
+                        {(cell.kind === "MINI" || cell.kind === "MINOR") && (
+                          <span className="mt-0.5 font-mono text-[8px] leading-none text-amber-200/85 sm:text-[9px]">
+                            {displayMode === "DOLLARS"
+                              ? formatMoney(
+                                  cell.kind === "MINOR"
+                                    ? getMinorCents(denomCents)
+                                    : getMiniCents(denomCents),
+                                )
+                              : `${formatCredits(
+                                  cell.kind === "MINOR" ? getMinorCredits() : getMiniCredits(),
+                                )} CR`}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span
+                        className="font-mono text-[10px] font-bold tracking-widest text-emerald-700/70 select-none"
+                        aria-hidden="true"
+                      >
+                        {holdSpin ? "REEL" : "•"}
                       </span>
                     )}
                     {isLocked && (
@@ -1313,12 +1380,9 @@ export function SlotMachine() {
                               >
                                 <SlotSymbolArt symbol={cell.symbol} />
                               </div>
-                              {!isSpinningCol && cell.hasGoldBall && (
+                              {!isSpinningCol && cell.symbol === "WILD" && cell.hasGoldBall && isFreeGamesActive && (
                                 <div className="absolute right-0.5 bottom-0.5">
-                                  <GoldBallBadge
-                                    size="md"
-                                    isWildBonus={cell.symbol === "WILD" && isFreeGamesActive}
-                                  />
+                                  <GoldBallBadge size="md" isWildBonus />
                                 </div>
                               )}
                             </>
