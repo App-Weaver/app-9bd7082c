@@ -320,12 +320,23 @@ export function getHoldSpinThreshold(denomCents: DenomCents): number {
   return denomCents >= 5 ? 5 : 6;
 }
 
-export function getMiniCredits(betMult: BetMultiplier): number {
-  return 500 * betMult; // 10x total bet
+export const MINI_CREDITS = 1_000; // $10 at 1c, $20 at 2c, $50 at 5c, $100 at 10c
+export const MINOR_CREDITS = 5_000; // $50 at 1c, $100 at 2c, $250 at 5c, $500 at 10c
+
+export function getMiniCredits(): number {
+  return MINI_CREDITS;
 }
 
-export function getMinorCredits(betMult: BetMultiplier): number {
-  return 1250 * betMult; // 25x total bet
+export function getMinorCredits(): number {
+  return MINOR_CREDITS;
+}
+
+export function getMiniCents(denomCents: DenomCents): number {
+  return MINI_CREDITS * denomCents;
+}
+
+export function getMinorCents(denomCents: DenomCents): number {
+  return MINOR_CREDITS * denomCents;
 }
 
 export function getFreeGamesAward(wildCount: number, isFreeGames: boolean): number {
@@ -379,10 +390,10 @@ export function generateTopMatrix(betMult: BetMultiplier): TopPrizeCell[][] {
         const credits = base * betMult;
         column.push({ kind: "MEDIUM", credits, label: `${credits}` });
       } else if (r < 0.96) {
-        const credits = getMiniCredits(betMult);
+        const credits = getMiniCredits();
         column.push({ kind: "MINI", credits, label: "MINI" });
       } else {
-        const credits = getMinorCredits(betMult);
+        const credits = getMinorCredits();
         column.push({ kind: "MINOR", credits, label: "MINOR" });
       }
     }
@@ -398,6 +409,12 @@ export function getPrizeCellCents(
 ): number {
   if (cell.kind === "MAJOR") {
     return majorCents;
+  }
+  if (cell.kind === "MINOR") {
+    return getMinorCents(denomCents);
+  }
+  if (cell.kind === "MINI") {
+    return getMiniCents(denomCents);
   }
   return cell.credits * denomCents;
 }
@@ -734,6 +751,10 @@ export function calculateHoldAndSpinPayout(
         if (cell.kind === "MAJOR") {
           totalCents += progressives.majorCents;
           wonMajor = true;
+        } else if (cell.kind === "MINOR") {
+          totalCents += getMinorCents(denomCents);
+        } else if (cell.kind === "MINI") {
+          totalCents += getMiniCents(denomCents);
         } else {
           totalCents += cell.credits * denomCents;
         }

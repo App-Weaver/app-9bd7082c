@@ -18,6 +18,14 @@ export const metadata: Metadata = {
   title: "Make That Moolah — 5-Reel Vegas Video Slot",
   description:
     "Play Make That Moolah, a classic gold-and-emerald 5-reel Vegas video slot with a 5x3 Hold & Spin Prize Matrix, Wild Free Games, progressives, and leaderboards.",
+  appleWebApp: {
+    capable: true,
+    title: "Make That Moolah",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

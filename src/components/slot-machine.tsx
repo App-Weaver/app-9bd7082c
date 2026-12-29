@@ -15,7 +15,9 @@ import {
   formatMoney,
   generateTopMatrix,
   getHoldSpinThreshold,
+  getMiniCents,
   getMiniCredits,
+  getMinorCents,
   getMinorCredits,
   getTotalBetCents,
   getTotalBetCredits,
@@ -38,13 +40,17 @@ import {
 import {
   createInitialVipMeta,
   getClosestMilestone,
+  loadAutoSaveState,
   loadVipMeta,
+  saveAutoSaveState,
   saveVipMeta,
+  type SavedGameSnapshot,
   type VipMetaProgress,
 } from "@/lib/slot-storage";
 import { DebugDrawer } from "./debug-drawer";
 import { LeaderboardModal } from "./leaderboard-modal";
 import { PaytableModal } from "./paytable-modal";
+import { SaveSlotsModal } from "./save-slots-modal";
 import { GoldBallBadge, SlotSymbolArt } from "./slot-symbols";
 
 type GamePhase = "IDLE" | "SPINNING" | "HOLD_AND_SPIN" | "HOLD_SPINNING";
@@ -151,7 +157,9 @@ export function SlotMachine() {
   const [muted, setMuted] = useState(false);
   const [paytableOpen, setPaytableOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   // Debug, RTP stats & Lockout
   const [stats, setStats] = useState<SpinStats>(createInitialStats);
@@ -190,11 +198,47 @@ export function SlotMachine() {
     return id;
   }, []);
 
-  // Load persisted VIP meta & auth profile on mount
+  const applySnapshot = useCallback(
+    (snap: SavedGameSnapshot, bannerOverride?: string) => {
+      clearAllTimers();
+      pendingOutcomeRef.current = null;
+      setAutoSpin(false);
+      setReelSpinning([false, false, false, false, false]);
+      setAnticipationReels([false, false, false, false, false]);
+      setCelebrationOverlay(null);
+      setBalanceCents(snap.balanceCents);
+      setDenomCents(snap.denomCents);
+      setBetMult(snap.betMult);
+      setDisplayMode(snap.displayMode === "CREDITS" ? "CREDITS" : "DOLLARS");
+      setProgressives(snap.progressives);
+      setTopMatrix(snap.topMatrix);
+      setGrid(snap.grid);
+      setLineWins(Array.isArray(snap.lineWins) ? snap.lineWins : []);
+      setActiveWinIndex(0);
+      setLastWinCents(snap.lastWinCents ?? 0);
+      setFreeGamesLeft(snap.freeGamesLeft ?? 0);
+      setFreeGamesTotalWinCents(snap.freeGamesTotalWinCents ?? 0);
+      setHoldSpin(snap.holdSpin ?? null);
+      setPhase(snap.holdSpin ? "HOLD_AND_SPIN" : "IDLE");
+      setStats(snap.stats);
+      setIsDebugSession(Boolean(snap.isDebugSession));
+      setMuted(Boolean(snap.muted));
+      setStatusBanner(bannerOverride ?? snap.statusBanner ?? "WELCOME BACK!");
+    },
+    [clearAllTimers],
+  );
+
+  // Load persisted auto-save, VIP meta & auth profile on mount
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
-      if (active) setVipMeta(loadVipMeta());
+      if (!active) return;
+      setVipMeta(loadVipMeta());
+      const saved = loadAutoSaveState();
+      if (saved) {
+        applySnapshot(saved);
+      }
+      setHydrated(true);
     });
     fetch("/api/profile", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -208,7 +252,7 @@ export function SlotMachine() {
       active = false;
       clearAllTimers();
     };
-  }, [clearAllTimers]);
+  }, [applySnapshot, clearAllTimers]);
 
   // Sync mute state
   useEffect(() => {
@@ -227,8 +271,8 @@ export function SlotMachine() {
   const totalBetCredits = getTotalBetCredits(betMult);
   const totalBetCents = getTotalBetCents(denomCents, betMult);
   const holdThreshold = getHoldSpinThreshold(denomCents);
-  const miniCents = getMiniCredits(betMult) * denomCents;
-  const minorCents = getMinorCredits(betMult) * denomCents;
+  const miniCents = getMiniCents(denomCents);
+  const minorCents = getMinorCents(denomCents);
   const isFreeGamesActive = freeGamesLeft > 0;
   const isBust =
     phase === "IDLE" &&
@@ -736,6 +780,74 @@ export function SlotMachine() {
     totalBetCents,
   ]);
 
+  const getCurrentSnapshot = useCallback((): SavedGameSnapshot => {
+    return {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      balanceCents,
+      denomCents,
+      betMult,
+      displayMode,
+      progressives,
+      topMatrix,
+      grid,
+      lineWins,
+      lastWinCents,
+      statusBanner,
+      freeGamesLeft,
+      freeGamesTotalWinCents,
+      holdSpin,
+      stats,
+      isDebugSession,
+      muted,
+    };
+  }, [
+    balanceCents,
+    betMult,
+    denomCents,
+    displayMode,
+    freeGamesLeft,
+    freeGamesTotalWinCents,
+    grid,
+    holdSpin,
+    isDebugSession,
+    lastWinCents,
+    lineWins,
+    muted,
+    progressives,
+    stats,
+    statusBanner,
+    topMatrix,
+  ]);
+
+  // Continuous internal auto-save so returning to the app feels like you never left
+  useEffect(() => {
+    if (!hydrated) return;
+    if (phase === "SPINNING" || phase === "HOLD_SPINNING") return;
+    saveAutoSaveState(getCurrentSnapshot());
+  }, [getCurrentSnapshot, hydrated, phase]);
+
+  // Flush auto-save on tab hide / page exit (iOS Safari & desktop)
+  useEffect(() => {
+    if (!hydrated) return;
+    const flush = () => {
+      if (phase === "IDLE" || phase === "HOLD_AND_SPIN") {
+        saveAutoSaveState(getCurrentSnapshot());
+      }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", onVisChange);
+    };
+  }, [getCurrentSnapshot, hydrated, phase]);
+
   // Spacebar shortcut to Spin / Slam-Stop / Respin
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -749,7 +861,7 @@ export function SlotMachine() {
       ) {
         return;
       }
-      if (paytableOpen || leaderboardOpen) return;
+      if (paytableOpen || leaderboardOpen || saveSlotsOpen) return;
       e.preventDefault();
       if (celebrationOverlay) {
         setCelebrationOverlay(null);
@@ -763,7 +875,15 @@ export function SlotMachine() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [celebrationOverlay, executeHoldRespin, leaderboardOpen, paytableOpen, phase, startSpin]);
+  }, [
+    celebrationOverlay,
+    executeHoldRespin,
+    leaderboardOpen,
+    paytableOpen,
+    phase,
+    saveSlotsOpen,
+    startSpin,
+  ]);
 
   // Debug actions (each state-modifying tool sets isDebugSession = true)
   const handleSimulate1000 = useCallback(() => {
@@ -919,14 +1039,14 @@ export function SlotMachine() {
 
           <div className="flex items-center justify-between gap-2">
             {/* Utility Left */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
                   slotAudio.playClick();
                   setPaytableOpen(true);
                 }}
-                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2.5 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
                 title="Paytable & Rules"
               >
                 Info
@@ -937,10 +1057,21 @@ export function SlotMachine() {
                   slotAudio.playClick();
                   setLeaderboardOpen(true);
                 }}
-                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2.5 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
                 title="Leaderboard"
               >
                 Ranks
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  slotAudio.playClick();
+                  setSaveSlotsOpen(true);
+                }}
+                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                title="Save Slots"
+              >
+                Saves
               </button>
             </div>
 
@@ -1105,8 +1236,14 @@ export function SlotMachine() {
                     {(cell.kind === "MINI" || cell.kind === "MINOR") && (
                       <span className="mt-0.5 font-mono text-[8px] leading-none text-amber-200/85 sm:text-[9px]">
                         {displayMode === "DOLLARS"
-                          ? formatMoney(cell.credits * denomCents)
-                          : `${formatCredits(cell.credits)} CR`}
+                          ? formatMoney(
+                              cell.kind === "MINOR"
+                                ? getMinorCents(denomCents)
+                                : getMiniCents(denomCents),
+                            )
+                          : `${formatCredits(
+                              cell.kind === "MINOR" ? getMinorCredits() : getMiniCredits(),
+                            )} CR`}
                       </span>
                     )}
                     {isLocked && (
@@ -1455,6 +1592,16 @@ export function SlotMachine() {
 
       {/* Modals */}
       <PaytableModal open={paytableOpen} onClose={() => setPaytableOpen(false)} />
+      <SaveSlotsModal
+        open={saveSlotsOpen}
+        onClose={() => setSaveSlotsOpen(false)}
+        canSave={phase === "IDLE" || phase === "HOLD_AND_SPIN"}
+        getCurrentSnapshot={getCurrentSnapshot}
+        onLoadSnapshot={(snap, slotLabel) => {
+          applySnapshot(snap, `LOADED "${slotLabel.toUpperCase()}"!`);
+          saveAutoSaveState(snap);
+        }}
+      />
       <LeaderboardModal
         open={leaderboardOpen}
         onClose={() => setLeaderboardOpen(false)}

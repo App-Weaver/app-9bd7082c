@@ -1,5 +1,15 @@
 "use client";
 
+import type {
+  BetMultiplier,
+  DenomCents,
+  LineWin,
+  ProgressiveState,
+  ReelCell,
+  SpinStats,
+  TopPrizeCell,
+} from "./slot-engine";
+
 export interface LocalLeaderboardEntry {
   id: string;
   initials: string;
@@ -7,6 +17,41 @@ export interface LocalLeaderboardEntry {
   biggestWinCents: number;
   totalSpins: number;
   savedAt: string;
+}
+
+export interface SavedHoldAndSpinState {
+  locked: boolean[][];
+  respinsLeft: number;
+  lockedCount: number;
+  fromFreeGames: boolean;
+  bannerText: string;
+}
+
+export interface SavedGameSnapshot {
+  version: 1;
+  savedAt: string;
+  balanceCents: number;
+  denomCents: DenomCents;
+  betMult: BetMultiplier;
+  displayMode: "DOLLARS" | "CREDITS";
+  progressives: ProgressiveState;
+  topMatrix: TopPrizeCell[][];
+  grid: ReelCell[][];
+  lineWins: LineWin[];
+  lastWinCents: number;
+  statusBanner: string;
+  freeGamesLeft: number;
+  freeGamesTotalWinCents: number;
+  holdSpin: SavedHoldAndSpinState | null;
+  stats: SpinStats;
+  isDebugSession: boolean;
+  muted: boolean;
+}
+
+export interface SaveSlotRecord {
+  slotIndex: number;
+  label: string;
+  snapshot: SavedGameSnapshot;
 }
 
 export interface VipMetaProgress {
@@ -31,10 +76,122 @@ export interface MilestoneItem {
   unit?: string;
 }
 
+export const SAVE_SLOT_COUNT = 3;
+
 const LOCAL_LB_KEY = "moolah_local_leaderboard_v1";
 const GUEST_ID_KEY = "moolah_guest_id_v1";
 const GUEST_NAME_KEY = "moolah_guest_name_v1";
 const VIP_META_KEY = "moolah_vip_meta_v1";
+const AUTOSAVE_KEY = "moolah_autosave_v1";
+const SAVE_SLOTS_KEY = "moolah_save_slots_v1";
+
+const VALID_DENOMS = new Set<number>([1, 2, 5, 10]);
+const VALID_MULTS = new Set<number>([1, 2, 3, 5, 10]);
+
+export function isValidSnapshot(raw: unknown): raw is SavedGameSnapshot {
+  if (!raw || typeof raw !== "object") return false;
+  const s = raw as Partial<SavedGameSnapshot>;
+  if (s.version !== 1) return false;
+  if (typeof s.balanceCents !== "number" || !Number.isFinite(s.balanceCents) || s.balanceCents < 0) {
+    return false;
+  }
+  if (typeof s.denomCents !== "number" || !VALID_DENOMS.has(s.denomCents)) return false;
+  if (typeof s.betMult !== "number" || !VALID_MULTS.has(s.betMult)) return false;
+  if (!s.progressives || typeof s.progressives.grandCents !== "number" || typeof s.progressives.majorCents !== "number") {
+    return false;
+  }
+  if (!Array.isArray(s.topMatrix) || s.topMatrix.length !== 5) return false;
+  if (!Array.isArray(s.grid) || s.grid.length !== 5) return false;
+  if (!s.stats || typeof s.stats.totalSpins !== "number") return false;
+  return true;
+}
+
+export function loadAutoSaveState(): SavedGameSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isValidSnapshot(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAutoSaveState(snapshot: SavedGameSnapshot): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadSaveSlots(): (SaveSlotRecord | null)[] {
+  const empty: (SaveSlotRecord | null)[] = Array.from({ length: SAVE_SLOT_COUNT }, () => null);
+  if (typeof window === "undefined") return empty;
+  try {
+    const raw = window.localStorage.getItem(SAVE_SLOTS_KEY);
+    if (!raw) return empty;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return empty;
+    return empty.map((_, idx) => {
+      const item = parsed[idx] as Partial<SaveSlotRecord> | null | undefined;
+      if (
+        item &&
+        typeof item === "object" &&
+        typeof item.label === "string" &&
+        isValidSnapshot(item.snapshot)
+      ) {
+        return {
+          slotIndex: idx,
+          label: item.label.trim().slice(0, 24) || `Slot ${idx + 1}`,
+          snapshot: item.snapshot,
+        };
+      }
+      return null;
+    });
+  } catch {
+    return empty;
+  }
+}
+
+export function writeSaveSlot(
+  slotIndex: number,
+  label: string,
+  snapshot: SavedGameSnapshot,
+): (SaveSlotRecord | null)[] {
+  const slots = loadSaveSlots();
+  if (slotIndex < 0 || slotIndex >= SAVE_SLOT_COUNT) return slots;
+  const cleanLabel = label.trim().slice(0, 24) || `Slot ${slotIndex + 1}`;
+  slots[slotIndex] = {
+    slotIndex,
+    label: cleanLabel,
+    snapshot: { ...snapshot, savedAt: new Date().toISOString() },
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return slots;
+}
+
+export function deleteSaveSlot(slotIndex: number): (SaveSlotRecord | null)[] {
+  const slots = loadSaveSlots();
+  if (slotIndex < 0 || slotIndex >= SAVE_SLOT_COUNT) return slots;
+  slots[slotIndex] = null;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return slots;
+}
 
 export function getLocalDateKey(date = new Date()): string {
   const y = date.getFullYear();
@@ -201,7 +358,6 @@ export function getClosestMilestone(meta: VipMetaProgress): MilestoneItem {
       target: Math.max(500, Math.ceil((meta.lifetimeSpins + 1) / 250) * 250),
     };
   }
-  // Pick the closest to completion (highest ratio)
   incomplete.sort((a, b) => b.current / b.target - a.current / a.target);
   return incomplete[0];
 }
