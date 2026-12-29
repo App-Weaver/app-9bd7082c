@@ -1,0 +1,1501 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { slotAudio } from "@/lib/slot-audio";
+import {
+  BET_MULTIPLIERS,
+  buildForcedSpin,
+  calculateHoldAndSpinPayout,
+  createInitialProgressives,
+  createInitialStats,
+  DENOMINATIONS,
+  formatAmount,
+  formatCredits,
+  formatMoney,
+  generateTopMatrix,
+  getHoldSpinThreshold,
+  getMiniCredits,
+  getMinorCredits,
+  getTotalBetCents,
+  getTotalBetCredits,
+  GRAND_CONTRIBUTION_RATE,
+  MAJOR_CONTRIBUTION_RATE,
+  PAYLINE_COLORS,
+  performSpin,
+  runHoldAndSpinStep,
+  simulateSpinsHeadless,
+  STARTING_BALANCE_CENTS,
+  type BetMultiplier,
+  type DenomCents,
+  type LineWin,
+  type ProgressiveState,
+  type ReelCell,
+  type SpinOutcome,
+  type SpinStats,
+  type TopPrizeCell,
+} from "@/lib/slot-engine";
+import {
+  createInitialVipMeta,
+  getClosestMilestone,
+  loadVipMeta,
+  saveVipMeta,
+  type VipMetaProgress,
+} from "@/lib/slot-storage";
+import { DebugDrawer } from "./debug-drawer";
+import { LeaderboardModal } from "./leaderboard-modal";
+import { PaytableModal } from "./paytable-modal";
+import { GoldBallBadge, SlotSymbolArt } from "./slot-symbols";
+
+type GamePhase = "IDLE" | "SPINNING" | "HOLD_AND_SPIN" | "HOLD_SPINNING";
+
+interface HoldAndSpinState {
+  locked: boolean[][];
+  respinsLeft: number;
+  lockedCount: number;
+  fromFreeGames: boolean;
+  bannerText: string;
+}
+
+interface Particle {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  color: string;
+}
+
+interface ProfileInfo {
+  signedIn: boolean;
+  userId: string | null;
+  displayName: string | null;
+  email: string | null;
+}
+
+function createInitialGrid(): ReelCell[][] {
+  return [
+    [
+      { symbol: "RED7", hasGoldBall: false },
+      { symbol: "WILD", hasGoldBall: false },
+      { symbol: "BAR3", hasGoldBall: false },
+    ],
+    [
+      { symbol: "CHERRIES", hasGoldBall: false },
+      { symbol: "RED7", hasGoldBall: true },
+      { symbol: "BAR2", hasGoldBall: false },
+    ],
+    [
+      { symbol: "BLUE7BAR", hasGoldBall: false },
+      { symbol: "WILD", hasGoldBall: false },
+      { symbol: "WATERMELON", hasGoldBall: true },
+    ],
+    [
+      { symbol: "GRAPES", hasGoldBall: false },
+      { symbol: "RED7", hasGoldBall: false },
+      { symbol: "BAR1", hasGoldBall: false },
+    ],
+    [
+      { symbol: "PLUM", hasGoldBall: false },
+      { symbol: "BAR3", hasGoldBall: true },
+      { symbol: "LEMON", hasGoldBall: false },
+    ],
+  ];
+}
+
+export function SlotMachine() {
+  // Core machine state
+  const [balanceCents, setBalanceCents] = useState<number>(STARTING_BALANCE_CENTS);
+  const [denomCents, setDenomCents] = useState<DenomCents>(1);
+  const [betMult, setBetMult] = useState<BetMultiplier>(1);
+  const [displayMode, setDisplayMode] = useState<"DOLLARS" | "CREDITS">("DOLLARS");
+  const [progressives, setProgressives] = useState<ProgressiveState>(createInitialProgressives);
+
+  // Grids
+  const [topMatrix, setTopMatrix] = useState<TopPrizeCell[][]>(() => generateTopMatrix(1));
+  const [grid, setGrid] = useState<ReelCell[][]>(createInitialGrid);
+
+  // Spin & Animation state
+  const [phase, setPhase] = useState<GamePhase>("IDLE");
+  const [reelSpinning, setReelSpinning] = useState<[boolean, boolean, boolean, boolean, boolean]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [anticipationReels, setAnticipationReels] = useState<
+    [boolean, boolean, boolean, boolean, boolean]
+  >([false, false, false, false, false]);
+  const [lineWins, setLineWins] = useState<LineWin[]>([]);
+  const [activeWinIndex, setActiveWinIndex] = useState<number>(0);
+  const [lastWinCents, setLastWinCents] = useState<number>(0);
+  const [statusBanner, setStatusBanner] = useState<string>(
+    "TAP SPIN OR PRESS SPACE TO PLAY!",
+  );
+  const [shakeActive, setShakeActive] = useState(false);
+  const [particles, setParticles] = useState<Particle[]>([]);
+
+  // Bonus states
+  const [freeGamesLeft, setFreeGamesLeft] = useState<number>(0);
+  const [freeGamesTotalWinCents, setFreeGamesTotalWinCents] = useState<number>(0);
+  const [holdSpin, setHoldSpin] = useState<HoldAndSpinState | null>(null);
+  const [celebrationOverlay, setCelebrationOverlay] = useState<{
+    title: string;
+    subtitle: string;
+    amountCents?: number;
+  } | null>(null);
+
+  // Controls & Modals
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [paytableOpen, setPaytableOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [debugOpen, setDebugOpen] = useState(false);
+
+  // Debug, RTP stats & Lockout
+  const [stats, setStats] = useState<SpinStats>(createInitialStats);
+  const [isDebugSession, setIsDebugSession] = useState(false);
+  const [lastSimRtp, setLastSimRtp] = useState<number | null>(null);
+
+  // Persistent VIP Meta Loop
+  const [vipMeta, setVipMeta] = useState<VipMetaProgress>(createInitialVipMeta);
+
+  // Signed-in Profile
+  const [profile, setProfile] = useState<ProfileInfo>({
+    signedIn: false,
+    userId: null,
+    displayName: null,
+    email: null,
+  });
+
+  // Refs for timers & slam-stop
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const pendingOutcomeRef = useRef<{
+    outcome: SpinOutcome;
+    matrix: TopPrizeCell[][];
+    wasFreeGame: boolean;
+    betCents: number;
+  } | null>(null);
+  const particleIdRef = useRef(1);
+
+  const clearAllTimers = useCallback(() => {
+    for (const t of timersRef.current) clearTimeout(t);
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  // Load persisted VIP meta & auth profile on mount
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setVipMeta(loadVipMeta());
+    });
+    fetch("/api/profile", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ProfileInfo | null) => {
+        if (active && data) {
+          setProfile(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      clearAllTimers();
+    };
+  }, [clearAllTimers]);
+
+  // Sync mute state
+  useEffect(() => {
+    slotAudio.setMuted(muted);
+  }, [muted]);
+
+  // Cycle winning paylines visually
+  useEffect(() => {
+    if (lineWins.length <= 1 || phase !== "IDLE") return;
+    const interval = setInterval(() => {
+      setActiveWinIndex((prev) => (prev + 1) % lineWins.length);
+    }, 1150);
+    return () => clearInterval(interval);
+  }, [lineWins.length, phase]);
+
+  const totalBetCredits = getTotalBetCredits(betMult);
+  const totalBetCents = getTotalBetCents(denomCents, betMult);
+  const holdThreshold = getHoldSpinThreshold(denomCents);
+  const miniCents = getMiniCredits(betMult) * denomCents;
+  const minorCents = getMinorCredits(betMult) * denomCents;
+  const isFreeGamesActive = freeGamesLeft > 0;
+  const isBust =
+    phase === "IDLE" &&
+    !isFreeGamesActive &&
+    !holdSpin &&
+    balanceCents < totalBetCents;
+
+  const triggerShake = useCallback(() => {
+    setShakeActive(true);
+    schedule(() => setShakeActive(false), 360);
+  }, [schedule]);
+
+  const spawnParticles = useCallback(
+    (count = 16, originX = 50, originY = 55) => {
+      const palette = ["#FDE047", "#F59E0B", "#34D399", "#FEF08A", "#FBBF24"];
+      const batch: Particle[] = Array.from({ length: count }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 30 + Math.random() * 65;
+        return {
+          id: particleIdRef.current++,
+          x: originX + (Math.random() * 14 - 7),
+          y: originY + (Math.random() * 14 - 7),
+          dx: Math.cos(angle) * dist,
+          dy: Math.sin(angle) * dist - 20,
+          color: palette[Math.floor(Math.random() * palette.length)],
+        };
+      });
+      setParticles((prev) => [...prev.slice(-24), ...batch]);
+      schedule(() => {
+        const ids = new Set(batch.map((p) => p.id));
+        setParticles((prev) => prev.filter((p) => !ids.has(p.id)));
+      }, 750);
+    },
+    [schedule],
+  );
+
+  const updateVipMeta = useCallback((updater: (prev: VipMetaProgress) => VipMetaProgress) => {
+    setVipMeta((prev) => {
+      const next = updater(prev);
+      saveVipMeta(next);
+      return next;
+    });
+  }, []);
+
+  // Finalize a spin outcome after all 5 reels have landed (or on slam-stop)
+  const finalizeSpinOutcome = useCallback(
+    (
+      outcome: SpinOutcome,
+      matrix: TopPrizeCell[][],
+      wasFreeGame: boolean,
+      betCents: number,
+    ) => {
+      pendingOutcomeRef.current = null;
+      setReelSpinning([false, false, false, false, false]);
+      setAnticipationReels([false, false, false, false, false]);
+      setGrid(outcome.grid);
+      setLineWins(outcome.lineWins);
+      setActiveWinIndex(0);
+
+      const lineWinCents = outcome.totalLineWinCents;
+      if (lineWinCents > 0) {
+        setBalanceCents((prev) => {
+          const next = Math.round((prev + lineWinCents) * 100) / 100;
+          updateVipMeta((m) => ({
+            ...m,
+            highestBalanceCents: Math.max(m.highestBalanceCents, next),
+            biggestSingleWinCents: Math.max(m.biggestSingleWinCents, lineWinCents),
+          }));
+          return next;
+        });
+        setLastWinCents(lineWinCents);
+        if (wasFreeGame) {
+          setFreeGamesTotalWinCents((prev) => Math.round((prev + lineWinCents) * 100) / 100);
+        }
+
+        const ratio = lineWinCents / betCents;
+        if (ratio >= 10) {
+          slotAudio.playWin("big");
+          triggerShake();
+          spawnParticles(22);
+        } else if (ratio >= 2) {
+          slotAudio.playWin("medium");
+          spawnParticles(12);
+        } else {
+          slotAudio.playWin("small");
+        }
+      }
+
+      // Update live stats
+      setStats((prev) => {
+        const nextTotalWon = prev.totalWonCents + lineWinCents;
+        return {
+          ...prev,
+          totalWonCents: nextTotalWon,
+          baseWonCents: wasFreeGame ? prev.baseWonCents : prev.baseWonCents + lineWinCents,
+          freeGamesWonCents: wasFreeGame
+            ? prev.freeGamesWonCents + lineWinCents
+            : prev.freeGamesWonCents,
+          baseWinningSpins:
+            !wasFreeGame && lineWinCents > 0
+              ? prev.baseWinningSpins + 1
+              : prev.baseWinningSpins,
+          biggestWinCents: Math.max(prev.biggestWinCents, lineWinCents),
+        };
+      });
+
+      // Handle Free Games trigger or retrigger
+      if (outcome.freeGamesAwarded > 0) {
+        slotAudio.playBonusTrigger("free-games");
+        triggerShake();
+        spawnParticles(24);
+        setFreeGamesLeft((prev) => prev + outcome.freeGamesAwarded);
+        if (!wasFreeGame) {
+          setFreeGamesTotalWinCents(lineWinCents);
+          setStats((prev) => ({ ...prev, freeGamesTriggers: prev.freeGamesTriggers + 1 }));
+          updateVipMeta((m) => ({ ...m, freeGamesCount: m.freeGamesCount + 1 }));
+        }
+        setCelebrationOverlay({
+          title: wasFreeGame ? "FREE GAMES RETRIGGER!" : "WILD FREE GAMES!",
+          subtitle: `+${outcome.freeGamesAwarded} FREE SPINS • WILDS COUNT AS GOLD BALLS!`,
+        });
+        schedule(() => setCelebrationOverlay(null), 1900);
+      }
+
+      // Handle Hold & Spin trigger
+      if (outcome.triggersHoldAndSpin) {
+        const locked = outcome.grid.map((col) => col.map((cell) => cell.hasGoldBall));
+        let lockedCount = 0;
+        for (let c = 0; c < 5; c++) {
+          for (let r = 0; r < 3; r++) {
+            if (locked[c][r]) lockedCount++;
+          }
+        }
+        slotAudio.playBonusTrigger("hold-spin");
+        triggerShake();
+        spawnParticles(28);
+        setStats((prev) => ({ ...prev, holdAndSpinTriggers: prev.holdAndSpinTriggers + 1 }));
+        updateVipMeta((m) => ({ ...m, holdAndSpinCount: m.holdAndSpinCount + 1 }));
+        setTopMatrix(matrix);
+        setHoldSpin({
+          locked,
+          respinsLeft: 3,
+          lockedCount,
+          fromFreeGames: wasFreeGame,
+          bannerText: `${lockedCount} GOLD BALLS LOCKED! 3 RESPINS — TAP RESPIN!`,
+        });
+        setPhase("HOLD_AND_SPIN");
+        setStatusBanner("MAKE THAT MOOLAH HOLD & SPIN TRIGGERED!");
+        setCelebrationOverlay({
+          title: "HOLD & SPIN BONUS!",
+          subtitle: `${lockedCount} PRIZES LOCKED • LOCK ALL 15 FOR GRAND!`,
+        });
+        schedule(() => setCelebrationOverlay(null), 1900);
+        return;
+      }
+
+      // Status text
+      if (outcome.freeGamesAwarded > 0) {
+        setStatusBanner(
+          wasFreeGame
+            ? `RETRIGGER! +${outcome.freeGamesAwarded} FREE SPINS!`
+            : `${outcome.wildCount} WILDS! ${outcome.freeGamesAwarded} FREE GAMES AWARDED!`,
+        );
+      } else if (lineWinCents > 0) {
+        setStatusBanner(
+          `${outcome.lineWins.length} WINNING ${outcome.lineWins.length === 1 ? "LINE" : "LINES"} • WON ${formatAmount(lineWinCents, denomCents, displayMode)}!`,
+        );
+      } else if (wasFreeGame) {
+        setStatusBanner("FREE GAMES ACTIVE — WILDS COUNT AS GOLD BALLS!");
+      } else {
+        setStatusBanner("SPIN AGAIN TO MAKE THAT MOOLAH!");
+      }
+
+      setPhase("IDLE");
+    },
+    [denomCents, displayMode, schedule, spawnParticles, triggerShake, updateVipMeta],
+  );
+
+  // Start a normal, Free Game, or Forced spin
+  const startSpin = useCallback(
+    (
+      forceType?: "WILDS_3" | "WILDS_4" | "WILDS_5" | "BALLS_5" | "BALLS_6" | "BLACKOUT_15",
+    ) => {
+      if (phase === "SPINNING") {
+        // Tap-to-skip / slam-stop!
+        if (pendingOutcomeRef.current) {
+          clearAllTimers();
+          const { outcome, matrix, wasFreeGame, betCents } = pendingOutcomeRef.current;
+          slotAudio.playReelStop(4);
+          finalizeSpinOutcome(outcome, matrix, wasFreeGame, betCents);
+        }
+        return;
+      }
+
+      if (phase !== "IDLE" || holdSpin) return;
+
+      const isFG = freeGamesLeft > 0;
+      const betCents = getTotalBetCents(denomCents, betMult);
+
+      if (!isFG && !forceType && balanceCents < betCents) {
+        setAutoSpin(false);
+        setStatusBanner("INSUFFICIENT BALANCE — LOWER BET OR RELOAD $1,000");
+        return;
+      }
+
+      // Deduct wager & grow progressives on base spin
+      if (isFG) {
+        setFreeGamesLeft((prev) => Math.max(0, prev - 1));
+      } else {
+        if (!forceType) {
+          setBalanceCents((prev) => Math.round((prev - betCents) * 100) / 100);
+        } else if (balanceCents >= betCents) {
+          setBalanceCents((prev) => Math.round((prev - betCents) * 100) / 100);
+        }
+        setProgressives((prev) => ({
+          grandCents: prev.grandCents + betCents * GRAND_CONTRIBUTION_RATE,
+          majorCents: prev.majorCents + betCents * MAJOR_CONTRIBUTION_RATE,
+        }));
+        setStats((prev) => ({
+          ...prev,
+          totalSpins: prev.totalSpins + 1,
+          totalWageredCents: prev.totalWageredCents + betCents,
+        }));
+        updateVipMeta((m) => ({ ...m, lifetimeSpins: m.lifetimeSpins + 1 }));
+      }
+
+      // Populate fresh 5x3 Top Prize Matrix before every spin
+      const freshMatrix = generateTopMatrix(betMult);
+      setTopMatrix(freshMatrix);
+      setLineWins([]);
+      setLastWinCents(0);
+      setCelebrationOverlay(null);
+
+      const outcome = forceType
+        ? buildForcedSpin(forceType, denomCents, betMult, isFG)
+        : performSpin(denomCents, betMult, isFG);
+
+      pendingOutcomeRef.current = {
+        outcome,
+        matrix: freshMatrix,
+        wasFreeGame: isFG,
+        betCents,
+      };
+
+      setPhase("SPINNING");
+      setReelSpinning([true, true, true, true, true]);
+      setAnticipationReels([false, false, false, false, false]);
+      setStatusBanner(isFG ? "FREE SPINNING..." : "GOOD LUCK!");
+      slotAudio.playSpinStart();
+
+      // Staggered reel stops with anticipation slow-down on R4/R5
+      const baseStopTimes = [280, 440, 600, 760, 920];
+      const stopTimes = [...baseStopTimes];
+      if (outcome.anticipationReels[3]) {
+        stopTimes[3] += 480;
+        stopTimes[4] += 540;
+      }
+      if (outcome.anticipationReels[4]) {
+        stopTimes[4] += 480;
+      }
+
+      let runningBalls = 0;
+      let runningWilds = 0;
+
+      for (let col = 0; col < 5; col++) {
+        schedule(() => {
+          setReelSpinning((prev) => {
+            const next = [...prev] as [boolean, boolean, boolean, boolean, boolean];
+            next[col] = false;
+            return next;
+          });
+          setGrid((prev) => {
+            const next = prev.map((c) => [...c]);
+            next[col] = outcome.grid[col];
+            return next;
+          });
+          slotAudio.playReelStop(col);
+
+          // Per-reel audio cues for Gold Balls & Wilds
+          let colBalls = 0;
+          let colWilds = 0;
+          for (let r = 0; r < 3; r++) {
+            if (outcome.grid[col][r].hasGoldBall) colBalls++;
+            if (outcome.grid[col][r].symbol === "WILD") colWilds++;
+          }
+          if (colBalls > 0) {
+            runningBalls += colBalls;
+            slotAudio.playGoldBallLand(runningBalls);
+          }
+          if (colWilds > 0) {
+            runningWilds += colWilds;
+            slotAudio.playWildLand(runningWilds);
+          }
+
+          // Trigger anticipation highlight on R4 or R5
+          if (col === 2 && outcome.anticipationReels[3]) {
+            setAnticipationReels([false, false, false, true, outcome.anticipationReels[4]]);
+            slotAudio.playAnticipation();
+          } else if (col === 3 && outcome.anticipationReels[4]) {
+            setAnticipationReels([false, false, false, false, true]);
+            slotAudio.playAnticipation();
+          }
+
+          if (col === 4) {
+            schedule(() => {
+              finalizeSpinOutcome(outcome, freshMatrix, isFG, betCents);
+            }, 90);
+          }
+        }, stopTimes[col]);
+      }
+    },
+    [
+      balanceCents,
+      betMult,
+      clearAllTimers,
+      denomCents,
+      finalizeSpinOutcome,
+      freeGamesLeft,
+      holdSpin,
+      phase,
+      schedule,
+      updateVipMeta,
+    ],
+  );
+
+  // Execute one Hold & Spin respin
+  const executeHoldRespin = useCallback(() => {
+    if (!holdSpin || phase !== "HOLD_AND_SPIN") return;
+
+    // Immediate finish if already 15 locked (e.g. forced blackout)
+    if (holdSpin.lockedCount >= 15) {
+      const payout = calculateHoldAndSpinPayout(
+        holdSpin.locked,
+        topMatrix,
+        denomCents,
+        progressives,
+      );
+      setProgressives(payout.nextProgressives);
+      setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+      setLastWinCents(payout.totalCents);
+      if (holdSpin.fromFreeGames) {
+        setFreeGamesTotalWinCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+      }
+      setStats((prev) => ({
+        ...prev,
+        totalWonCents: prev.totalWonCents + payout.totalCents,
+        holdAndSpinWonCents: prev.holdAndSpinWonCents + payout.totalCents,
+        biggestWinCents: Math.max(prev.biggestWinCents, payout.totalCents),
+      }));
+      updateVipMeta((m) => ({
+        ...m,
+        highestBalanceCents: Math.max(m.highestBalanceCents, balanceCents + payout.totalCents),
+        biggestSingleWinCents: Math.max(m.biggestSingleWinCents, payout.totalCents),
+        jackpotsWon: {
+          ...m.jackpotsWon,
+          grand: m.jackpotsWon.grand + (payout.wonGrand ? 1 : 0),
+          major: m.jackpotsWon.major + (payout.wonMajor ? 1 : 0),
+        },
+      }));
+      slotAudio.playWin("jackpot");
+      triggerShake();
+      spawnParticles(36);
+      setCelebrationOverlay({
+        title: "GRAND JACKPOT BLACKOUT!",
+        subtitle: "ALL 15 SPOTS LOCKED!",
+        amountCents: payout.totalCents,
+      });
+      setStatusBanner(`GRAND BLACKOUT WON ${formatAmount(payout.totalCents, denomCents, displayMode)}!`);
+      setHoldSpin(null);
+      setPhase("IDLE");
+      schedule(() => setCelebrationOverlay(null), 3200);
+      return;
+    }
+
+    setPhase("HOLD_SPINNING");
+    slotAudio.playSpinStart();
+
+    schedule(() => {
+      const step = runHoldAndSpinStep(holdSpin.locked);
+      const gotNew = step.newBalls.length > 0;
+      const nextRespins = gotNew ? 3 : holdSpin.respinsLeft - 1;
+
+      if (gotNew) {
+        slotAudio.playBallLock(step.totalLocked);
+        spawnParticles(14);
+        if (step.totalLocked >= 12) triggerShake();
+      } else {
+        slotAudio.playReelStop(2);
+      }
+
+      if (step.totalLocked >= 15 || nextRespins <= 0) {
+        // Hold & Spin finished — award sum of locked Top Matrix prizes + GRAND if 15/15
+        const payout = calculateHoldAndSpinPayout(
+          step.nextLocked,
+          topMatrix,
+          denomCents,
+          progressives,
+        );
+        setProgressives(payout.nextProgressives);
+        setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+        setLastWinCents(payout.totalCents);
+        if (holdSpin.fromFreeGames) {
+          setFreeGamesTotalWinCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+        }
+        setStats((prev) => ({
+          ...prev,
+          totalWonCents: prev.totalWonCents + payout.totalCents,
+          holdAndSpinWonCents: prev.holdAndSpinWonCents + payout.totalCents,
+          biggestWinCents: Math.max(prev.biggestWinCents, payout.totalCents),
+        }));
+        updateVipMeta((m) => ({
+          ...m,
+          highestBalanceCents: Math.max(m.highestBalanceCents, balanceCents + payout.totalCents),
+          biggestSingleWinCents: Math.max(m.biggestSingleWinCents, payout.totalCents),
+          jackpotsWon: {
+            ...m.jackpotsWon,
+            grand: m.jackpotsWon.grand + (payout.wonGrand ? 1 : 0),
+            major: m.jackpotsWon.major + (payout.wonMajor ? 1 : 0),
+          },
+        }));
+
+        if (payout.wonGrand || payout.wonMajor) {
+          slotAudio.playWin("jackpot");
+          triggerShake();
+          spawnParticles(36);
+        } else {
+          slotAudio.playWin("big");
+          spawnParticles(22);
+        }
+
+        setCelebrationOverlay({
+          title: payout.wonGrand
+            ? "GRAND PROGRESSIVE WON!"
+            : payout.wonMajor
+              ? "MAJOR PROGRESSIVE WON!"
+              : "HOLD & SPIN COMPLETE!",
+          subtitle: `${payout.lockedCount} / 15 PRIZES COLLECTED`,
+          amountCents: payout.totalCents,
+        });
+        setStatusBanner(
+          `HOLD & SPIN WON ${formatAmount(payout.totalCents, denomCents, displayMode)}!`,
+        );
+        setHoldSpin(null);
+        setPhase("IDLE");
+        schedule(() => setCelebrationOverlay(null), 2600);
+      } else {
+        setHoldSpin({
+          ...holdSpin,
+          locked: step.nextLocked,
+          lockedCount: step.totalLocked,
+          respinsLeft: nextRespins,
+          bannerText: gotNew
+            ? `+${step.newBalls.length} GOLD ${step.newBalls.length === 1 ? "BALL" : "BALLS"} LOCKED! RESPINS RESET TO 3!`
+            : `${nextRespins} ${nextRespins === 1 ? "RESPIN" : "RESPINS"} LEFT — ${15 - step.totalLocked} TO GRAND!`,
+        });
+        setPhase("HOLD_AND_SPIN");
+      }
+    }, 460);
+  }, [
+    balanceCents,
+    denomCents,
+    displayMode,
+    holdSpin,
+    phase,
+    progressives,
+    schedule,
+    spawnParticles,
+    topMatrix,
+    triggerShake,
+    updateVipMeta,
+  ]);
+
+  // Auto-spin & automatic bonus flow
+  useEffect(() => {
+    if (celebrationOverlay) return;
+    if (phase === "HOLD_AND_SPIN" && autoSpin) {
+      const id = setTimeout(() => executeHoldRespin(), 700);
+      return () => clearTimeout(id);
+    }
+    if (phase === "IDLE" && !holdSpin) {
+      if (freeGamesLeft > 0) {
+        const id = setTimeout(() => startSpin(), 950);
+        return () => clearTimeout(id);
+      }
+      if (autoSpin) {
+        const id = setTimeout(() => {
+          if (balanceCents < totalBetCents) {
+            setAutoSpin(false);
+          } else {
+            startSpin();
+          }
+        }, 850);
+        return () => clearTimeout(id);
+      }
+    }
+  }, [
+    autoSpin,
+    balanceCents,
+    celebrationOverlay,
+    executeHoldRespin,
+    freeGamesLeft,
+    holdSpin,
+    phase,
+    startSpin,
+    totalBetCents,
+  ]);
+
+  // Spacebar shortcut to Spin / Slam-Stop / Respin
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (paytableOpen || leaderboardOpen) return;
+      e.preventDefault();
+      if (celebrationOverlay) {
+        setCelebrationOverlay(null);
+        return;
+      }
+      if (phase === "HOLD_AND_SPIN") {
+        executeHoldRespin();
+      } else {
+        startSpin();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [celebrationOverlay, executeHoldRespin, leaderboardOpen, paytableOpen, phase, startSpin]);
+
+  // Debug actions (each state-modifying tool sets isDebugSession = true)
+  const handleSimulate1000 = useCallback(() => {
+    if (phase !== "IDLE" || holdSpin) return;
+    setIsDebugSession(true);
+    const res = simulateSpinsHeadless(1000, denomCents, betMult, progressives, stats);
+    setStats(res.stats);
+    setProgressives(res.progressives);
+    setBalanceCents((prev) => Math.max(0, Math.round((prev + res.netCents) * 100) / 100));
+    setLastSimRtp(res.simRtpPercent);
+    setStatusBanner(
+      `SIMULATED 1,000 SPINS • RTP: ${res.simRtpPercent.toFixed(2)}% (NET ${res.netCents >= 0 ? "+" : ""}${formatMoney(res.netCents)})`,
+    );
+    slotAudio.playClick();
+  }, [betMult, denomCents, holdSpin, phase, progressives, stats]);
+
+  const handleForce = useCallback(
+    (type: "WILDS_3" | "WILDS_4" | "WILDS_5" | "BALLS_5" | "BALLS_6" | "BLACKOUT_15") => {
+      if (phase !== "IDLE" || holdSpin) return;
+      setIsDebugSession(true);
+      startSpin(type);
+    },
+    [holdSpin, phase, startSpin],
+  );
+
+  const handleAddFunds = useCallback(() => {
+    setIsDebugSession(true);
+    setBalanceCents((prev) => prev + 100_000);
+    setStatusBanner("DEBUG: +$1,000.00 ADDED (EXCLUDED FROM LEADERBOARD)");
+    slotAudio.playClick();
+  }, []);
+
+  const handleStartCleanSession = useCallback(() => {
+    clearAllTimers();
+    pendingOutcomeRef.current = null;
+    setAutoSpin(false);
+    setHoldSpin(null);
+    setFreeGamesLeft(0);
+    setFreeGamesTotalWinCents(0);
+    setPhase("IDLE");
+    setReelSpinning([false, false, false, false, false]);
+    setAnticipationReels([false, false, false, false, false]);
+    setLineWins([]);
+    setLastWinCents(0);
+    setCelebrationOverlay(null);
+    setBalanceCents(STARTING_BALANCE_CENTS);
+    setProgressives(createInitialProgressives());
+    setStats(createInitialStats());
+    setIsDebugSession(false);
+    setLastSimRtp(null);
+    setTopMatrix(generateTopMatrix(betMult));
+    setStatusBanner("CLEAN RANKED SESSION READY • $1,000.00 BANKROLL!");
+    slotAudio.playClick();
+  }, [betMult, clearAllTimers]);
+
+  // Quick 1-tap reload on bust (preserves ranked mode if not in debug!)
+  const handleBustReload = useCallback(() => {
+    setBalanceCents(STARTING_BALANCE_CENTS);
+    setLastWinCents(0);
+    setLineWins([]);
+    setTopMatrix(generateTopMatrix(betMult));
+    setStatusBanner("RELOADED $1,000.00 — TAP SPIN TO PLAY!");
+    slotAudio.playClick();
+  }, [betMult]);
+
+  // Highlighted winning coordinates on current active payline
+  const activeLineWin = lineWins[activeWinIndex] ?? null;
+  const winningCoordSet = useMemo(() => {
+    const s = new Set<string>();
+    if (!activeLineWin) return s;
+    for (const [c, r] of activeLineWin.positions) {
+      s.add(`${c}-${r}`);
+    }
+    return s;
+  }, [activeLineWin]);
+
+  const closestMilestone = useMemo(() => getClosestMilestone(vipMeta), [vipMeta]);
+  const milestonePct = Math.min(
+    100,
+    Math.round((closestMilestone.current / Math.max(1, closestMilestone.target)) * 100),
+  );
+
+  const controlsLocked = phase !== "IDLE" || isFreeGamesActive || Boolean(holdSpin);
+
+  return (
+    <div className="flex min-h-screen flex-col items-center bg-[radial-gradient(ellipse_at_top,_#065f46_0%,_#022c22_48%,_#01130e_100%)] px-2 pt-2 pb-6 text-amber-50 sm:px-4 sm:pt-3">
+      {/* Main Gold & Emerald Casino Cabinet */}
+      <div
+        className={`relative w-full max-w-2xl overflow-hidden rounded-[24px] border-[3px] border-amber-400/85 bg-gradient-to-b from-[#064e3b] via-[#042f24] to-[#021912] shadow-[0_0_50px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(254,240,138,0.5)] ${
+          shakeActive ? "animate-cabinet-shake" : ""
+        }`}
+      >
+        {/* Particle Burst Layer */}
+        {particles.length > 0 && (
+          <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+            {particles.map((p) => (
+              <span
+                key={p.id}
+                className="animate-particle-burst absolute h-2.5 w-2.5 rounded-full shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+                style={
+                  {
+                    left: `${p.x}%`,
+                    top: `${p.y}%`,
+                    backgroundColor: p.color,
+                    "--dx": `${p.dx}px`,
+                    "--dy": `${p.dy}px`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Tap-to-skip Celebration Overlay */}
+        {celebrationOverlay && (
+          <button
+            type="button"
+            onClick={() => setCelebrationOverlay(null)}
+            className="animate-modal-in absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/65 p-4 text-center backdrop-blur-[2px]"
+          >
+            <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-emerald-900/95 via-emerald-950/95 to-black/95 px-6 py-5 shadow-[0_0_45px_rgba(251,191,36,0.55)]">
+              <div className="text-xl font-black tracking-wider text-amber-300 drop-shadow sm:text-2xl">
+                {celebrationOverlay.title}
+              </div>
+              <div className="mt-1 text-xs font-bold tracking-wide text-emerald-200 sm:text-sm">
+                {celebrationOverlay.subtitle}
+              </div>
+              {celebrationOverlay.amountCents !== undefined && (
+                <div className="mt-2 font-mono text-3xl font-black text-amber-200 drop-shadow-[0_2px_10px_rgba(251,191,36,0.8)] sm:text-4xl">
+                  {formatAmount(celebrationOverlay.amountCents, denomCents, displayMode)}
+                </div>
+              )}
+              <div className="mt-2 text-[10px] tracking-widest text-amber-300/70 uppercase">
+                Tap anywhere to continue
+              </div>
+            </div>
+          </button>
+        )}
+
+        {/* Illuminated MAKE THAT MOOLAH Marquee */}
+        <header className="relative border-b-2 border-amber-400/70 bg-gradient-to-b from-[#043927] via-[#064e3b] to-[#02241a] px-3 pt-2.5 pb-2">
+          {/* Chaser Lights Top Row */}
+          <div className="mb-1.5 flex justify-between px-1" aria-hidden="true">
+            {Array.from({ length: 14 }).map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_#FDE047] ${
+                  i % 2 === 0 ? "animate-marquee-bulb" : "animate-marquee-bulb-alt"
+                }`}
+              />
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            {/* Utility Left */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  slotAudio.playClick();
+                  setPaytableOpen(true);
+                }}
+                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2.5 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                title="Paytable & Rules"
+              >
+                Info
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  slotAudio.playClick();
+                  setLeaderboardOpen(true);
+                }}
+                className="flex h-9 items-center rounded-lg border border-amber-400/40 bg-black/35 px-2.5 text-[11px] font-bold text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                title="Leaderboard"
+              >
+                Ranks
+              </button>
+            </div>
+
+            {/* Marquee Title */}
+            <div className="text-center">
+              <h1 className="bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 bg-clip-text text-lg font-black tracking-wider text-transparent drop-shadow-[0_2px_6px_rgba(251,191,36,0.45)] sm:text-2xl">
+                MAKE THAT MOOLAH
+              </h1>
+            </div>
+
+            {/* Utility Right */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/40 bg-black/35 text-sm text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+                title={muted ? "Unmute SFX" : "Mute SFX"}
+              >
+                {muted ? "🔇" : "🔊"}
+              </button>
+              <Link
+                href="/auth"
+                className="hidden h-9 items-center rounded-lg border border-emerald-400/40 bg-emerald-900/60 px-2.5 text-[11px] font-bold text-emerald-100 transition hover:bg-emerald-800 sm:inline-flex"
+              >
+                {profile.signedIn ? profile.displayName || "VIP" : "Sign in"}
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        {/* Debug Mode Lockout Banner */}
+        {isDebugSession && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-400/50 bg-red-950/90 px-3 py-1.5 text-[11px]">
+            <span className="font-black tracking-wide text-red-200">
+              ⚠ DEBUG MODE — EXCLUDED FROM LEADERBOARD
+            </span>
+            <button
+              type="button"
+              onClick={handleStartCleanSession}
+              className="rounded-md bg-amber-400 px-2.5 py-1 text-[10px] font-black text-emerald-950 transition hover:bg-amber-300"
+            >
+              Start Clean Ranked Session
+            </button>
+          </div>
+        )}
+
+        {/* Jackpot Progressive Meters */}
+        <div className="grid grid-cols-4 gap-1.5 border-b border-amber-500/35 bg-black/45 px-2.5 py-2 sm:gap-2 sm:px-3">
+          <JackpotMeter
+            label="GRAND"
+            value={formatAmount(progressives.grandCents, denomCents, displayMode)}
+            variant="grand"
+          />
+          <JackpotMeter
+            label="MAJOR"
+            value={formatAmount(progressives.majorCents, denomCents, displayMode)}
+            variant="major"
+          />
+          <JackpotMeter
+            label="MINOR"
+            value={formatAmount(minorCents, denomCents, displayMode)}
+            variant="minor"
+          />
+          <JackpotMeter
+            label="MINI"
+            value={formatAmount(miniCents, denomCents, displayMode)}
+            variant="mini"
+          />
+        </div>
+
+        {/* 5+ Gold Balls Banner & Active Bonus Status */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-amber-500/25 bg-gradient-to-r from-emerald-950 via-[#064e3b] to-emerald-950 px-3 py-1.5 text-[11px]">
+          <button
+            type="button"
+            disabled={controlsLocked || denomCents >= 5}
+            onClick={() => {
+              slotAudio.playClick();
+              setDenomCents(5);
+            }}
+            className={`flex items-center gap-1.5 font-extrabold tracking-wide transition ${
+              denomCents >= 5
+                ? "text-amber-300"
+                : "text-emerald-200/90 hover:text-amber-300"
+            }`}
+          >
+            <GoldBallBadge size="sm" />
+            <span>5+ GOLD BALLS TRIGGER ON 5¢ &amp; 10¢!</span>
+            {denomCents >= 5 && (
+              <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-emerald-950">
+                ACTIVE
+              </span>
+            )}
+          </button>
+
+          {holdSpin ? (
+            <span className="rounded-md bg-amber-400 px-2 py-0.5 font-mono text-[11px] font-black text-emerald-950">
+              RESPINS: {holdSpin.respinsLeft} • {holdSpin.lockedCount}/15 LOCKED
+            </span>
+          ) : isFreeGamesActive ? (
+            <span className="rounded-md bg-emerald-400 px-2 py-0.5 font-mono text-[11px] font-black text-emerald-950">
+              FREE GAMES: {freeGamesLeft} LEFT • WON{" "}
+              {formatAmount(freeGamesTotalWinCents, denomCents, displayMode)}
+            </span>
+          ) : (
+            <span className="font-mono text-[10px] text-emerald-300/80">
+              30 LINES • {holdThreshold}+ BALLS
+            </span>
+          )}
+        </div>
+
+        {/* TOP GRID: 5x3 PRIZE MATRIX */}
+        <div className="px-2.5 pt-2 pb-1.5 sm:px-3">
+          <div className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-amber-300/85 uppercase">
+            <span>Top Prize Matrix</span>
+            <span>Match Gold Ball Coordinates Below</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1 rounded-xl border-2 border-amber-500/50 bg-[#02150f] p-1.5 shadow-inner sm:gap-1.5">
+            {[0, 1, 2].map((row) =>
+              [0, 1, 2, 3, 4].map((col) => {
+                const cell = topMatrix[col][row];
+                const isLocked = holdSpin ? holdSpin.locked[col][row] : false;
+                const matchesBottomBall = !holdSpin && phase === "IDLE" && grid[col][row].hasGoldBall;
+                const isDimmed = Boolean(holdSpin) && !isLocked;
+
+                const cellStyle =
+                  cell.kind === "MAJOR"
+                    ? "border-blue-400/80 bg-gradient-to-b from-blue-700 via-blue-900 to-slate-950 text-amber-200"
+                    : cell.kind === "MINOR"
+                      ? "border-emerald-400/75 bg-gradient-to-b from-emerald-700 via-emerald-900 to-emerald-950 text-amber-200"
+                      : cell.kind === "MINI"
+                        ? "border-amber-400/75 bg-gradient-to-b from-amber-600 via-amber-800 to-amber-950 text-amber-100"
+                        : cell.kind === "MEDIUM"
+                          ? "border-amber-500/45 bg-gradient-to-b from-[#0b4a38] to-[#05291f] text-amber-200"
+                          : "border-emerald-700/50 bg-gradient-to-b from-[#063125] to-[#031b14] text-emerald-100";
+
+                const displayValue =
+                  cell.kind === "MAJOR"
+                    ? "MAJOR"
+                    : cell.kind === "MINOR"
+                      ? "MINOR"
+                      : cell.kind === "MINI"
+                        ? "MINI"
+                        : displayMode === "DOLLARS"
+                          ? formatMoney(cell.credits * denomCents)
+                          : formatCredits(cell.credits);
+
+                return (
+                  <div
+                    key={`top-${col}-${row}`}
+                    className={`relative flex h-9 flex-col items-center justify-center rounded-lg border text-center transition-all duration-200 sm:h-11 ${cellStyle} ${
+                      isLocked
+                        ? "scale-[1.03] border-amber-200 ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.75)]"
+                        : matchesBottomBall
+                          ? "border-amber-300 ring-1 ring-amber-300/80"
+                          : ""
+                    } ${isDimmed ? "opacity-40" : "opacity-100"}`}
+                  >
+                    <span className="font-mono text-[10px] leading-none font-black sm:text-xs">
+                      {displayValue}
+                    </span>
+                    {(cell.kind === "MINI" || cell.kind === "MINOR") && (
+                      <span className="mt-0.5 font-mono text-[8px] leading-none text-amber-200/85 sm:text-[9px]">
+                        {displayMode === "DOLLARS"
+                          ? formatMoney(cell.credits * denomCents)
+                          : `${formatCredits(cell.credits)} CR`}
+                      </span>
+                    )}
+                    {isLocked && (
+                      <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-300 text-[9px] font-black text-emerald-950 shadow">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                );
+              }),
+            )}
+          </div>
+        </div>
+
+        {/* BOTTOM GRID: 5x3 MAIN REELS + SVG PAYLINE OVERLAY */}
+        <div className="px-2.5 py-1.5 sm:px-3">
+          <div className="relative overflow-hidden rounded-2xl border-[3px] border-amber-400/80 bg-gradient-to-b from-[#011811] via-[#04281e] to-[#01140e] p-1.5 shadow-[inset_0_0_25px_rgba(0,0,0,0.85)] sm:p-2">
+            <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
+              {[0, 1, 2, 3, 4].map((col) => {
+                const isSpinningCol = reelSpinning[col];
+                const isAnticipating = anticipationReels[col] && isSpinningCol;
+
+                return (
+                  <div
+                    key={`reel-${col}`}
+                    className={`relative flex flex-col gap-1 rounded-xl border bg-gradient-to-b from-[#082f24] via-[#0a3a2c] to-[#052119] p-1 transition sm:gap-1.5 ${
+                      isAnticipating
+                        ? "animate-anticipation border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.75)]"
+                        : "border-amber-500/25"
+                    }`}
+                  >
+                    {[0, 1, 2].map((row) => {
+                      const cell = grid[col][row];
+                      const isLockedHold = holdSpin ? holdSpin.locked[col][row] : false;
+                      const isHoldSpinningCell =
+                        phase === "HOLD_SPINNING" && holdSpin && !isLockedHold;
+                      const isWinCell =
+                        !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
+
+                      return (
+                        <div
+                          key={`cell-${col}-${row}`}
+                          className={`relative flex h-[64px] items-center justify-center overflow-hidden rounded-lg border transition-all sm:h-[78px] ${
+                            isWinCell
+                              ? "scale-[1.03] border-amber-300 bg-amber-400/20 shadow-[0_0_16px_rgba(251,191,36,0.55)]"
+                              : isLockedHold
+                                ? "border-amber-300/90 bg-amber-500/15"
+                                : "border-emerald-900/80 bg-[#031c15]/85"
+                          }`}
+                        >
+                          {holdSpin ? (
+                            isLockedHold ? (
+                              <GoldBallBadge size="lg" locked />
+                            ) : (
+                              <div
+                                className={`h-8 w-8 rounded-full border border-dashed border-emerald-700/60 ${
+                                  isHoldSpinningCell ? "animate-reel-spin bg-amber-400/20" : ""
+                                }`}
+                              />
+                            )
+                          ) : (
+                            <>
+                              <div
+                                className={`h-12 w-14 sm:h-16 sm:w-18 ${
+                                  isSpinningCol ? "animate-reel-spin blur-[1px]" : ""
+                                }`}
+                              >
+                                <SlotSymbolArt symbol={cell.symbol} />
+                              </div>
+                              {!isSpinningCol && cell.hasGoldBall && (
+                                <div className="absolute right-0.5 bottom-0.5">
+                                  <GoldBallBadge
+                                    size="md"
+                                    isWildBonus={cell.symbol === "WILD" && isFreeGamesActive}
+                                  />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* SVG Winning Payline Overlay */}
+            {!holdSpin && phase === "IDLE" && activeLineWin && (
+              <svg
+                viewBox="0 0 500 300"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                aria-hidden="true"
+              >
+                <polyline
+                  fill="none"
+                  stroke={PAYLINE_COLORS[activeLineWin.lineIndex % PAYLINE_COLORS.length]}
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.92"
+                  className="drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+                  points={activeLineWin.positions
+                    .map(([c, r]) => `${50 + c * 100},${50 + r * 100}`)
+                    .join(" ")}
+                />
+                {activeLineWin.positions.map(([c, r]) => (
+                  <circle
+                    key={`${c}-${r}`}
+                    cx={50 + c * 100}
+                    cy={50 + r * 100}
+                    r="11"
+                    fill={PAYLINE_COLORS[activeLineWin.lineIndex % PAYLINE_COLORS.length]}
+                    stroke="#022c22"
+                    strokeWidth="3"
+                  />
+                ))}
+              </svg>
+            )}
+          </div>
+        </div>
+
+        {/* Status Ticker Bar */}
+        <div className="mx-2.5 my-1 rounded-lg border border-amber-500/30 bg-black/50 px-3 py-1.5 text-center text-[11px] font-extrabold tracking-wide text-amber-300 sm:mx-3 sm:text-xs">
+          {holdSpin
+            ? holdSpin.bannerText
+            : activeLineWin && phase === "IDLE"
+              ? `LINE #${activeLineWin.lineIndex + 1}: ${activeLineWin.count}× ${activeLineWin.symbol} PAYS ${formatAmount(activeLineWin.winCents, denomCents, displayMode)}`
+              : statusBanner}
+        </div>
+
+        {/* Bust-Out / Instant 1-Tap Retry Banner */}
+        {isBust && (
+          <div className="mx-2.5 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/70 bg-gradient-to-r from-amber-950/90 to-emerald-950/90 px-3 py-2.5 sm:mx-3">
+            <div className="text-xs">
+              <div className="font-black text-amber-300">
+                Out of Credits for {formatAmount(totalBetCents, denomCents, displayMode)} Bet
+              </div>
+              <div className="text-[11px] text-emerald-200/85">
+                Lower your denom/multiplier or reload instantly to keep chasing{" "}
+                <strong className="text-amber-200">{closestMilestone.title}</strong> ({milestonePct}
+                %).
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleBustReload}
+              className="min-h-[44px] rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 text-xs font-black text-emerald-950 shadow transition hover:brightness-110 active:scale-95"
+            >
+              Reload $1,000 — Play Again
+            </button>
+          </div>
+        )}
+
+        {/* BOTTOM THUMB-ZONE CONTROL DECK */}
+        <div className="border-t-2 border-amber-500/45 bg-gradient-to-b from-[#042a20] to-[#02150f] px-2.5 pt-2.5 pb-3 sm:px-3">
+          {/* Digital Readouts: Balance / Bet / Win + $/CR Toggle */}
+          <div className="mb-2.5 grid grid-cols-12 gap-1.5">
+            <div className="col-span-4 rounded-xl border border-amber-500/35 bg-black/55 px-2.5 py-1.5">
+              <div className="text-[9px] font-bold tracking-wider text-emerald-300/80 uppercase">
+                Balance
+              </div>
+              <div className="truncate font-mono text-sm font-black text-amber-200 sm:text-base">
+                {formatAmount(balanceCents, denomCents, displayMode)}
+              </div>
+            </div>
+            <div className="col-span-3 rounded-xl border border-amber-500/35 bg-black/55 px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold tracking-wider text-emerald-300/80 uppercase">
+                Bet ({totalBetCredits} CR)
+              </div>
+              <div className="truncate font-mono text-sm font-black text-emerald-200 sm:text-base">
+                {formatAmount(totalBetCents, denomCents, displayMode)}
+              </div>
+            </div>
+            <div className="col-span-3 rounded-xl border border-amber-500/35 bg-black/55 px-2 py-1.5 text-center">
+              <div className="text-[9px] font-bold tracking-wider text-emerald-300/80 uppercase">
+                Win
+              </div>
+              <div
+                className={`truncate font-mono text-sm font-black sm:text-base ${
+                  lastWinCents > 0 ? "text-amber-300" : "text-emerald-400/60"
+                }`}
+              >
+                {formatAmount(lastWinCents, denomCents, displayMode)}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                slotAudio.playClick();
+                setDisplayMode((m) => (m === "DOLLARS" ? "CREDITS" : "DOLLARS"));
+              }}
+              className="col-span-2 flex min-h-[44px] flex-col items-center justify-center rounded-xl border border-amber-400/45 bg-emerald-900/70 text-[11px] font-black text-amber-200 transition hover:bg-emerald-800 active:scale-95"
+              title="Toggle Dollars / Credits display"
+            >
+              <span>{displayMode === "DOLLARS" ? "$" : "CR"}</span>
+              <span className="text-[8px] font-semibold text-emerald-300">VIEW</span>
+            </button>
+          </div>
+
+          {/* Denomination & Bet Multiplier Selectors */}
+          <div className="mb-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {/* Denoms */}
+            <div className="flex items-center gap-1">
+              <span className="w-11 shrink-0 text-[10px] font-bold tracking-wider text-emerald-300/80 uppercase">
+                Denom
+              </span>
+              <div className="grid flex-1 grid-cols-4 gap-1">
+                {DENOMINATIONS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={controlsLocked}
+                    onClick={() => {
+                      slotAudio.playClick();
+                      setDenomCents(d);
+                    }}
+                    className={`min-h-[44px] rounded-xl border font-mono text-xs font-black transition active:scale-95 disabled:opacity-45 ${
+                      denomCents === d
+                        ? "border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+                        : "border-emerald-700/70 bg-emerald-950/80 text-emerald-100 hover:border-amber-400/60"
+                    }`}
+                  >
+                    {d}¢
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Bet Multipliers */}
+            <div className="flex items-center gap-1">
+              <span className="w-11 shrink-0 text-[10px] font-bold tracking-wider text-emerald-300/80 uppercase">
+                Bet
+              </span>
+              <div className="grid flex-1 grid-cols-5 gap-1">
+                {BET_MULTIPLIERS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={controlsLocked}
+                    onClick={() => {
+                      slotAudio.playClick();
+                      setBetMult(m);
+                      setTopMatrix(generateTopMatrix(m));
+                    }}
+                    className={`flex min-h-[44px] flex-col items-center justify-center rounded-xl border font-mono leading-tight transition active:scale-95 disabled:opacity-45 ${
+                      betMult === m
+                        ? "border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+                        : "border-emerald-700/70 bg-emerald-950/80 text-emerald-100 hover:border-amber-400/60"
+                    }`}
+                  >
+                    <span className="text-xs font-black">{m}×</span>
+                    <span className="text-[8px] opacity-80">{50 * m}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Action Row: AUTO + Big SPIN Button (Thumb Zone) */}
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                slotAudio.playClick();
+                setAutoSpin((a) => !a);
+              }}
+              className={`min-h-[54px] w-24 shrink-0 rounded-2xl border-2 text-xs font-black tracking-wider uppercase transition active:scale-95 sm:w-28 ${
+                autoSpin
+                  ? "border-amber-300 bg-amber-400 text-emerald-950 shadow-[0_0_16px_rgba(251,191,36,0.5)]"
+                  : "border-emerald-500/50 bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800/80"
+              }`}
+            >
+              {autoSpin ? "AUTO ON" : "AUTO"}
+            </button>
+
+            <button
+              type="button"
+              disabled={phase === "HOLD_SPINNING" || (isBust && !holdSpin)}
+              onClick={() => {
+                if (phase === "HOLD_AND_SPIN") {
+                  executeHoldRespin();
+                } else {
+                  startSpin();
+                }
+              }}
+              className={`min-h-[54px] flex-1 rounded-2xl border-2 text-base font-black tracking-widest uppercase shadow-lg transition active:scale-[0.98] disabled:opacity-50 sm:text-lg ${
+                phase === "HOLD_AND_SPIN"
+                  ? "border-amber-200 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-emerald-950 shadow-[0_0_24px_rgba(251,191,36,0.6)]"
+                  : phase === "SPINNING"
+                    ? "border-amber-300/80 bg-gradient-to-b from-red-500 to-red-700 text-white"
+                    : "border-amber-200 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-700 text-emerald-950 shadow-[0_0_22px_rgba(16,185,129,0.45)] hover:brightness-110"
+              }`}
+            >
+              {phase === "HOLD_AND_SPIN"
+                ? `RESPIN (${holdSpin?.respinsLeft ?? 0} LEFT)`
+                : phase === "HOLD_SPINNING"
+                  ? "LOCKING..."
+                  : phase === "SPINNING"
+                    ? "STOP"
+                    : isFreeGamesActive
+                      ? `FREE SPIN (${freeGamesLeft})`
+                      : "SPIN"}
+            </button>
+          </div>
+
+          {/* Persistent VIP Meta Milestone Bar */}
+          <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-800/70 bg-black/35 px-3 py-1.5 text-[10px]">
+            <span className="shrink-0 font-bold text-amber-300">VIP GOAL:</span>
+            <span className="truncate text-emerald-100/90">{closestMilestone.title}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-emerald-950 sm:w-24">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-300"
+                  style={{ width: `${milestonePct}%` }}
+                />
+              </div>
+              <span className="font-mono font-bold text-amber-300">{milestonePct}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible Debug / Dev Tools Drawer */}
+      <DebugDrawer
+        open={debugOpen}
+        onToggle={() => {
+          slotAudio.playClick();
+          setDebugOpen((o) => !o);
+        }}
+        stats={stats}
+        isDebugSession={isDebugSession}
+        lastSimRtp={lastSimRtp}
+        disabled={phase !== "IDLE" || Boolean(holdSpin)}
+        onResetStats={() => {
+          slotAudio.playClick();
+          setStats(createInitialStats());
+          setLastSimRtp(null);
+        }}
+        onSimulate1000={handleSimulate1000}
+        onForce={handleForce}
+        onAddFunds={handleAddFunds}
+        onStartCleanSession={handleStartCleanSession}
+      />
+
+      {/* Modals */}
+      <PaytableModal open={paytableOpen} onClose={() => setPaytableOpen(false)} />
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        balanceCents={balanceCents}
+        biggestWinCents={stats.biggestWinCents}
+        totalSpins={stats.totalSpins}
+        isDebugSession={isDebugSession}
+        onStartCleanSession={handleStartCleanSession}
+        profile={profile}
+        onProfileNameUpdated={(nextName) =>
+          setProfile((prev) => ({ ...prev, displayName: nextName }))
+        }
+      />
+    </div>
+  );
+}
+
+function JackpotMeter({
+  label,
+  value,
+  variant,
+}: {
+  label: string;
+  value: string;
+  variant: "grand" | "major" | "minor" | "mini";
+}) {
+  const styles =
+    variant === "grand"
+      ? "border-amber-300/80 bg-gradient-to-b from-red-800 via-red-950 to-black text-amber-200 shadow-[0_0_12px_rgba(239,68,68,0.35)]"
+      : variant === "major"
+        ? "border-blue-400/75 bg-gradient-to-b from-blue-800 via-blue-950 to-black text-amber-200"
+        : variant === "minor"
+          ? "border-emerald-400/70 bg-gradient-to-b from-emerald-800 via-emerald-950 to-black text-emerald-100"
+          : "border-amber-500/60 bg-gradient-to-b from-amber-700 via-amber-950 to-black text-amber-100";
+
+  return (
+    <div className={`rounded-xl border px-1.5 py-1 text-center ${styles}`}>
+      <div className="text-[9px] font-black tracking-wider text-amber-300 uppercase sm:text-[10px]">
+        {label}
+      </div>
+      <div className="truncate font-mono text-[11px] font-black sm:text-sm">{value}</div>
+    </div>
+  );
+}

@@ -15,12 +15,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "App",
-  description: "Built with App Weaver.",
+  title: "Make That Moolah — 5-Reel Vegas Video Slot",
+  description:
+    "Play Make That Moolah, a classic gold-and-emerald 5-reel Vegas video slot with a 5x3 Hold & Spin Prize Matrix, Wild Free Games, progressives, and leaderboards.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4F46E5",
+  themeColor: "#064E3B",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
