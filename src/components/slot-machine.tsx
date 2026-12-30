@@ -18,9 +18,10 @@ import {
   getMiniCents,
   getMinorCents,
   getTotalBetCents,
-  getTotalBetCredits,
   GRAND_CONTRIBUTION_RATE,
+  GRAND_SEED_CENTS,
   MAJOR_CONTRIBUTION_RATE,
+  MAJOR_SEED_CENTS,
   PAYLINE_COLORS,
   performSpin,
   runHoldAndSpinStep,
@@ -152,6 +153,7 @@ export function SlotMachine() {
     title: string;
     subtitle: string;
     amountCents?: number;
+    isJackpot?: boolean;
   } | null>(null);
 
   // Controls & Modals
@@ -212,7 +214,10 @@ export function SlotMachine() {
       setDenomCents(snap.denomCents);
       setBetMult(snap.betMult);
       setDisplayMode(snap.displayMode === "CREDITS" ? "CREDITS" : "DOLLARS");
-      setProgressives(snap.progressives);
+      setProgressives({
+        grandCents: Math.max(GRAND_SEED_CENTS, snap.progressives.grandCents),
+        majorCents: Math.max(MAJOR_SEED_CENTS, snap.progressives.majorCents),
+      });
       setTopMatrix(snap.topMatrix);
       setGrid(snap.grid);
       setLineWins(Array.isArray(snap.lineWins) ? snap.lineWins : []);
@@ -290,7 +295,6 @@ export function SlotMachine() {
     return () => clearInterval(interval);
   }, [lineWins.length, phase]);
 
-  const totalBetCredits = getTotalBetCredits(betMult);
   const totalBetCents = getTotalBetCents(denomCents, betMult);
   const holdThreshold = getHoldSpinThreshold(denomCents);
   const miniCents = getMiniCents(denomCents);
@@ -666,8 +670,9 @@ export function SlotMachine() {
         title: "GRAND JACKPOT BLACKOUT!",
         subtitle: "ALL 15 SPOTS LOCKED!",
         amountCents: payout.totalCents,
+        isJackpot: true,
       });
-      setStatusBanner(`GRAND BLACKOUT WON ${formatAmount(payout.totalCents, denomCents, displayMode)}!`);
+      setStatusBanner(`GRAND BLACKOUT WON ${formatMoney(payout.totalCents)}!`);
       setPostBonusLocked(holdSpin.locked);
       setHoldSpin(null);
       setPhase("IDLE");
@@ -741,6 +746,17 @@ export function SlotMachine() {
           spawnParticles(22);
         }
 
+        const hasAnyJackpot =
+          payout.wonGrand ||
+          payout.wonMajor ||
+          step.nextLocked.some((colArr, c) =>
+            colArr.some(
+              (isL, r) =>
+                isL &&
+                (activeMatrix[c][r].kind === "MINI" || activeMatrix[c][r].kind === "MINOR"),
+            ),
+          );
+
         setCelebrationOverlay({
           title: payout.wonGrand
             ? "GRAND PROGRESSIVE WON!"
@@ -749,9 +765,10 @@ export function SlotMachine() {
               : "HOLD & SPIN COMPLETE!",
           subtitle: `${payout.lockedCount} / 15 PRIZES COLLECTED`,
           amountCents: payout.totalCents,
+          isJackpot: hasAnyJackpot,
         });
         setStatusBanner(
-          `HOLD & SPIN WON ${formatAmount(payout.totalCents, denomCents, displayMode)}!`,
+          `HOLD & SPIN WON ${hasAnyJackpot ? formatMoney(payout.totalCents) : formatAmount(payout.totalCents, denomCents, displayMode)}!`,
         );
         setPostBonusLocked(step.nextLocked);
         setHoldSpin(null);
@@ -1066,7 +1083,9 @@ export function SlotMachine() {
               </div>
               {celebrationOverlay.amountCents !== undefined && (
                 <div className="mt-2 font-mono text-3xl font-black text-amber-200 drop-shadow-[0_2px_10px_rgba(251,191,36,0.8)] sm:text-4xl">
-                  {formatAmount(celebrationOverlay.amountCents, denomCents, displayMode)}
+                  {celebrationOverlay.isJackpot
+                    ? formatMoney(celebrationOverlay.amountCents)
+                    : formatAmount(celebrationOverlay.amountCents, denomCents, displayMode)}
                 </div>
               )}
               <div className="mt-2 text-[10px] tracking-widest text-amber-300/70 uppercase">
@@ -1172,26 +1191,26 @@ export function SlotMachine() {
           </div>
         )}
 
-        {/* Jackpot Progressive Meters */}
+        {/* Jackpot Progressive Meters (always monetary dollar format with commas) */}
         <div className="grid grid-cols-4 gap-1.5 border-b border-amber-500/35 bg-black/45 px-2.5 py-2 sm:gap-2 sm:px-3">
           <JackpotMeter
             label="GRAND"
-            value={formatAmount(progressives.grandCents, denomCents, displayMode)}
+            value={formatMoney(progressives.grandCents)}
             variant="grand"
           />
           <JackpotMeter
             label="MAJOR"
-            value={formatAmount(progressives.majorCents, denomCents, displayMode)}
+            value={formatMoney(progressives.majorCents)}
             variant="major"
           />
           <JackpotMeter
             label="MINOR"
-            value={formatAmount(minorCents, denomCents, displayMode)}
+            value={formatMoney(minorCents)}
             variant="minor"
           />
           <JackpotMeter
             label="MINI"
-            value={formatAmount(miniCents, denomCents, displayMode)}
+            value={formatMoney(miniCents)}
             variant="mini"
           />
         </div>
@@ -1248,7 +1267,7 @@ export function SlotMachine() {
                   : "Bonus Spheres Reveal Matching Prizes"}
             </span>
           </div>
-          <div className="mx-auto grid max-w-[440px] grid-cols-5 gap-1 rounded-xl border-2 border-amber-500/50 bg-[#02150f] p-1.5 shadow-inner sm:gap-1.5">
+          <div className="mx-auto grid max-w-[440px] grid-cols-5 gap-1 rounded-xl border-2 border-amber-200/90 bg-gradient-to-b from-[#fef08a] via-[#eab308] to-[#a16207] p-1.5 shadow-[inset_0_2px_4px_rgba(255,255,255,0.65),inset_0_-3px_6px_rgba(120,53,15,0.65),0_4px_14px_rgba(0,0,0,0.45)] sm:gap-1.5">
             {[0, 1, 2].map((row) =>
               [0, 1, 2, 3, 4].map((col) => {
                 const isLocked = holdSpin
@@ -1272,28 +1291,29 @@ export function SlotMachine() {
                     : topMatrix[col][row];
 
                 const cellStyle = !isRevealed
-                  ? "border-emerald-900/70 bg-gradient-to-b from-[#041d16] to-[#02110c] text-emerald-700/60"
-                  : cell.kind === "MAJOR"
-                    ? "border-blue-400/80 bg-gradient-to-b from-blue-950/90 to-slate-950"
-                    : cell.kind === "MINOR"
-                      ? "border-emerald-400/75 bg-gradient-to-b from-emerald-950/90 to-[#02150f]"
-                      : cell.kind === "MINI"
-                        ? "border-amber-400/75 bg-gradient-to-b from-amber-950/90 to-[#02150f]"
-                        : "border-amber-500/45 bg-gradient-to-b from-[#063125] to-[#031b14]";
+                  ? "border-[#854d0e]/85 bg-gradient-to-b from-[#78350f] via-[#92400e] to-[#451a03] shadow-[inset_0_2px_5px_rgba(0,0,0,0.55),inset_0_-1px_3px_rgba(254,240,138,0.22)]"
+                  : "border-[#fef08a]/85 bg-gradient-to-b from-[#fde047] via-[#ca8a04] to-[#854d0e] shadow-[inset_0_2px_4px_rgba(255,255,255,0.5),inset_0_-3px_6px_rgba(69,26,3,0.6)]";
 
                 return (
                   <div
                     key={`top-${col}-${row}`}
                     className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-lg border text-center transition-all duration-200 ${cellStyle} ${
                       isLocked
-                        ? "scale-[1.03] border-amber-200 ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.75)]"
+                        ? "scale-[1.02] border-amber-100 shadow-[0_0_12px_rgba(254,240,138,0.75)]"
                         : isSpinningBonusReel
-                          ? "border-amber-400/75 shadow-[0_0_10px_rgba(251,191,36,0.35)]"
+                          ? "border-amber-200 shadow-[0_0_8px_rgba(254,240,138,0.45)]"
                           : matchesBottomCoin
-                            ? "border-amber-300 ring-1 ring-amber-300/80 shadow-[0_0_10px_rgba(251,191,36,0.4)]"
+                            ? "border-amber-100 shadow-[0_0_10px_rgba(254,240,138,0.5)]"
                             : ""
                     }`}
                   >
+                    {/* Faded inner gradient border with rounded corners when locked in */}
+                    {isLocked && (
+                      <div
+                        className="pointer-events-none absolute inset-[2px] z-10 rounded-md border-[2.5px] border-amber-100/80 shadow-[inset_0_0_10px_rgba(254,240,138,0.85),inset_0_0_4px_rgba(255,255,255,0.65)]"
+                        aria-hidden="true"
+                      />
+                    )}
                     {isRevealed ? (
                       <GoldBallPrizeIcon
                         cell={cell}
@@ -1302,15 +1322,10 @@ export function SlotMachine() {
                       />
                     ) : (
                       <span
-                        className="font-mono text-[10px] font-bold tracking-widest text-emerald-700/70 select-none"
+                        className="font-mono text-[10px] font-bold tracking-widest text-amber-200/45 select-none"
                         aria-hidden="true"
                       >
                         {holdSpin ? "REEL" : "•"}
-                      </span>
-                    )}
-                    {isLocked && (
-                      <span className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-300 text-[9px] font-black text-emerald-950 shadow">
-                        ✓
                       </span>
                     )}
                   </div>
@@ -1320,52 +1335,69 @@ export function SlotMachine() {
           </div>
         </div>
 
-        {/* BOTTOM GRID: 5x3 MAIN REELS + SVG PAYLINE OVERLAY */}
+        {/* BOTTOM GRID: 5x3 CONTINUOUS 3D WHITE CYLINDRICAL REELS + BLACK SILVER-DOT FRAMES */}
         <div className="px-2.5 py-1.5 sm:px-3">
           <div
-            className={`relative overflow-hidden rounded-2xl border-[3px] border-amber-400/80 bg-gradient-to-b from-[#011811] via-[#04281e] to-[#01140e] p-1.5 shadow-[inset_0_0_25px_rgba(0,0,0,0.85)] transition-all duration-300 sm:p-2 ${
+            className={`relative overflow-hidden rounded-2xl border-[3px] border-amber-400/85 bg-black p-1 shadow-[inset_0_0_24px_rgba(0,0,0,0.9)] transition-all duration-300 sm:p-1.5 ${
               holdSpin ? "opacity-35 brightness-60 saturate-75" : "opacity-100 brightness-100"
             }`}
           >
-            <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
+            <div className="flex items-stretch overflow-hidden rounded-xl bg-black">
+              {/* Outer left black vertical frame with silver row-center dots */}
+              <ReelDividerFrame />
+
               {[0, 1, 2, 3, 4].map((col) => {
                 const isSpinningCol = reelSpinning[col];
                 const isAnticipating = anticipationReels[col] && isSpinningCol;
 
                 return (
-                  <div
-                    key={`reel-${col}`}
-                    className={`relative flex flex-col gap-1 rounded-xl border bg-gradient-to-b from-[#082f24] via-[#0a3a2c] to-[#052119] p-1 transition sm:gap-1.5 ${
-                      isAnticipating
-                        ? "animate-anticipation border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.75)]"
-                        : "border-amber-500/25"
-                    }`}
-                  >
-                    {[0, 1, 2].map((row) => {
-                      const cell = grid[col][row];
-                      const isWinCell =
-                        !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
+                  <React.Fragment key={`reel-wrap-${col}`}>
+                    {/* Continuous 3D white cylindrical slot reel */}
+                    <div
+                      className={`relative flex flex-1 flex-col overflow-hidden transition ${
+                        isAnticipating
+                          ? "animate-anticipation ring-2 ring-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.75)]"
+                          : ""
+                      }`}
+                      style={{
+                        background:
+                          "linear-gradient(180deg, #b5bcc8 0%, #e4e8ef 8%, #f8fafc 22%, #ffffff 50%, #f8fafc 78%, #e2e6ee 92%, #adb4c2 100%)",
+                      }}
+                    >
+                      {/* 3D drum top/bottom curvature shading & center gloss */}
+                      <div
+                        className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_16px_18px_-8px_rgba(15,23,42,0.44),inset_0_-16px_18px_-8px_rgba(15,23,42,0.44),inset_6px_0_8px_-6px_rgba(15,23,42,0.22),inset_-6px_0_8px_-6px_rgba(15,23,42,0.22)]"
+                        aria-hidden="true"
+                      />
+                      {[0, 1, 2].map((row) => {
+                        const cell = grid[col][row];
+                        const isWinCell =
+                          !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
 
-                      return (
-                        <div
-                          key={`cell-${col}-${row}`}
-                          className={`relative flex h-[64px] items-center justify-center overflow-hidden rounded-lg border transition-all sm:h-[78px] ${
-                            isWinCell
-                              ? "scale-[1.03] border-amber-300 bg-amber-400/20 shadow-[0_0_16px_rgba(251,191,36,0.55)]"
-                              : "border-emerald-900/80 bg-[#031c15]/85"
-                          }`}
-                        >
+                        return (
                           <div
-                            className={`h-12 w-14 sm:h-16 sm:w-18 ${
-                              isSpinningCol ? "animate-reel-spin blur-[1px]" : ""
+                            key={`cell-${col}-${row}`}
+                            className={`relative flex h-[66px] items-center justify-center overflow-hidden transition-all sm:h-[80px] ${
+                              isWinCell
+                                ? "z-[5] bg-amber-300/25 ring-2 ring-amber-400/90 ring-inset"
+                                : ""
                             }`}
                           >
-                            <SlotSymbolArt symbol={cell.symbol} />
+                            <div
+                              className={`h-[56px] w-[66px] sm:h-[68px] sm:w-[80px] ${
+                                isSpinningCol ? "animate-reel-spin blur-[1px]" : ""
+                              }`}
+                            >
+                              <SlotSymbolArt symbol={cell.symbol} />
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Black vertical divider frame (between reels & outer right of Reel 5) */}
+                    <ReelDividerFrame />
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -1452,7 +1484,7 @@ export function SlotMachine() {
             </div>
             <div className="col-span-3 rounded-xl border border-amber-500/35 bg-black/55 px-2 py-1.5 text-center">
               <div className="text-[9px] font-bold tracking-wider text-emerald-300/80 uppercase">
-                Bet ({totalBetCredits} CR)
+                Total Bet
               </div>
               <div className="truncate font-mono text-sm font-black text-emerald-200 sm:text-base">
                 {formatAmount(totalBetCents, denomCents, displayMode)}
@@ -1515,8 +1547,8 @@ export function SlotMachine() {
 
             {/* Bet Multipliers */}
             <div className="flex items-center gap-1">
-              <span className="w-11 shrink-0 text-[10px] font-bold tracking-wider text-emerald-300/80 uppercase">
-                Bet
+              <span className="w-16 shrink-0 text-[9px] font-extrabold tracking-wider text-emerald-300/85 uppercase">
+                MULTIPLIER
               </span>
               <div className="grid flex-1 grid-cols-5 gap-1">
                 {BET_MULTIPLIERS.map((m) => (
@@ -1529,14 +1561,13 @@ export function SlotMachine() {
                       // Lock landed icons on screen: do NOT regenerate topMatrix on bet/multiplier change
                       setBetMult(m);
                     }}
-                    className={`flex min-h-[44px] flex-col items-center justify-center rounded-xl border font-mono leading-tight transition active:scale-95 disabled:opacity-45 ${
+                    className={`flex min-h-[44px] items-center justify-center rounded-xl border font-mono text-xs font-black transition active:scale-95 disabled:opacity-45 ${
                       betMult === m
                         ? "border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
                         : "border-emerald-700/70 bg-emerald-950/80 text-emerald-100 hover:border-amber-400/60"
                     }`}
                   >
-                    <span className="text-xs font-black">{m}×</span>
-                    <span className="text-[8px] opacity-80">{50 * m}</span>
+                    {m}x
                   </button>
                 ))}
               </div>
@@ -1658,6 +1689,30 @@ export function SlotMachine() {
   );
 }
 
+function ReelDividerFrame() {
+  return (
+    <div
+      className="relative flex w-2.5 shrink-0 flex-col bg-gradient-to-r from-[#09090b] via-[#1c1917] to-[#09090b] sm:w-3"
+      aria-hidden="true"
+    >
+      {[0, 1, 2].map((row) => (
+        <div
+          key={row}
+          className="flex flex-1 items-center justify-center"
+        >
+          <span
+            className="h-1.5 w-1.5 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.9)] sm:h-2 sm:w-2"
+            style={{
+              background:
+                "radial-gradient(circle at 35% 30%, #ffffff 0%, #e2e8f0 42%, #94a3b8 78%, #475569 100%)",
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function JackpotMeter({
   label,
   value,
@@ -1667,18 +1722,28 @@ function JackpotMeter({
   value: string;
   variant: "grand" | "major" | "minor" | "mini";
 }) {
+  // Tier color themes: Red = GRAND, Green = MAJOR, Blue = MINOR, Orange = MINI
   const styles =
     variant === "grand"
-      ? "border-amber-300/80 bg-gradient-to-b from-red-800 via-red-950 to-black text-amber-200 shadow-[0_0_12px_rgba(239,68,68,0.35)]"
+      ? "border-red-400/85 bg-gradient-to-b from-red-700 via-red-950 to-black text-red-50 shadow-[0_0_12px_rgba(239,68,68,0.45)]"
       : variant === "major"
-        ? "border-blue-400/75 bg-gradient-to-b from-blue-800 via-blue-950 to-black text-amber-200"
+        ? "border-emerald-400/80 bg-gradient-to-b from-emerald-700 via-emerald-950 to-black text-emerald-50 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
         : variant === "minor"
-          ? "border-emerald-400/70 bg-gradient-to-b from-emerald-800 via-emerald-950 to-black text-emerald-100"
-          : "border-amber-500/60 bg-gradient-to-b from-amber-700 via-amber-950 to-black text-amber-100";
+          ? "border-blue-400/80 bg-gradient-to-b from-blue-700 via-blue-950 to-black text-blue-50 shadow-[0_0_10px_rgba(59,130,246,0.3)]"
+          : "border-orange-400/80 bg-gradient-to-b from-orange-600 via-orange-950 to-black text-orange-50 shadow-[0_0_10px_rgba(249,115,22,0.3)]";
+
+  const labelColor =
+    variant === "grand"
+      ? "text-red-200"
+      : variant === "major"
+        ? "text-emerald-200"
+        : variant === "minor"
+          ? "text-blue-200"
+          : "text-orange-200";
 
   return (
     <div className={`rounded-xl border px-1.5 py-1 text-center ${styles}`}>
-      <div className="text-[9px] font-black tracking-wider text-amber-300 uppercase sm:text-[10px]">
+      <div className={`text-[9px] font-black tracking-wider uppercase sm:text-[10px] ${labelColor}`}>
         {label}
       </div>
       <div className="truncate font-mono text-[11px] font-black sm:text-sm">{value}</div>

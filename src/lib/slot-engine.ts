@@ -18,7 +18,7 @@ export const DENOMINATIONS: readonly DenomCents[] = [1, 2, 5, 10];
 export const BET_MULTIPLIERS: readonly BetMultiplier[] = [1, 2, 3, 5, 10];
 export const BASE_CREDITS_PER_BET = 50; // 30 paylines, 50-credit base bet at 1x
 export const STARTING_BALANCE_CENTS = 100_000; // $1,000.00
-export const GRAND_SEED_CENTS = 500_000; // $5,000.00
+export const GRAND_SEED_CENTS = 1_000_000; // $10,000.00
 export const MAJOR_SEED_CENTS = 50_000; // $500.00
 export const GRAND_CONTRIBUTION_RATE = 0.015; // 1.5%
 export const MAJOR_CONTRIBUTION_RATE = 0.01; // 1.0%
@@ -119,7 +119,7 @@ export const SYMBOL_LABELS: Record<SymbolId | "MIXED_7" | "MIXED_BAR", string> =
   WATERMELON: "Watermelon",
   PLUM: "Plum",
   ORANGE: "Orange",
-  LEMON: "Lemon",
+  LEMON: "Blue Grapes",
 };
 
 /**
@@ -1335,9 +1335,7 @@ export function formatMoney(cents: number): string {
 
 export function formatCredits(credits: number): string {
   const rounded = Math.round(credits * 10) / 10;
-  return Number.isInteger(rounded)
-    ? rounded.toLocaleString("en-US")
-    : rounded.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 export function formatAmount(
@@ -1348,5 +1346,5 @@ export function formatAmount(
   if (displayMode === "DOLLARS") {
     return formatMoney(cents);
   }
-  return `${formatCredits(cents / denomCents)} CR`;
+  return formatCredits(cents / denomCents);
 }

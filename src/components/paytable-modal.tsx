@@ -77,10 +77,10 @@ export function PaytableModal({
               <strong>Bonus Spheres</strong> land on the reels and reveal matching positions on
               the Top Prize Matrix. Land <strong>6+ Spheres on 1¢/2¢</strong> or{" "}
               <strong className="text-amber-300">5+ Spheres on 5¢/10¢</strong> to launch the Top
-              Matrix bonus with fixed denomination credit pools (up to 5,000 cr on 1¢/2¢; capped at
-              1,000 cr on 5¢/10¢) and 3 respins. Higher multipliers scale jackpot landing odds
+              Matrix bonus with fixed denomination credit pools (up to 5000 on 1¢/2¢; capped at
+              1000 on 5¢/10¢) and 3 respins. Higher multipliers scale jackpot landing odds
               linearly while keeping jackpot amounts fixed. Lock all 15 spots to win the{" "}
-              <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
+              <strong className="text-red-300">GRAND PROGRESSIVE ($10,000.00+)</strong>!
             </p>
           </div>
           <div className="rounded-xl border border-emerald-400/40 bg-emerald-900/40 p-3">
