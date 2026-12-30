@@ -11,15 +11,12 @@ import {
   createInitialStats,
   DENOMINATIONS,
   formatAmount,
-  formatCredits,
   formatMoney,
   generateDynamicSpacePrizeReels,
   generateTopMatrix,
   getHoldSpinThreshold,
   getMiniCents,
-  getMiniCredits,
   getMinorCents,
-  getMinorCredits,
   getTotalBetCents,
   getTotalBetCredits,
   GRAND_CONTRIBUTION_RATE,
@@ -53,7 +50,7 @@ import { DebugDrawer } from "./debug-drawer";
 import { LeaderboardModal } from "./leaderboard-modal";
 import { PaytableModal } from "./paytable-modal";
 import { SaveSlotsModal } from "./save-slots-modal";
-import { GoldBallBadge, SlotSymbolArt } from "./slot-symbols";
+import { GoldBallBadge, GoldBallPrizeIcon, SlotSymbolArt } from "./slot-symbols";
 
 type GamePhase = "IDLE" | "SPINNING" | "HOLD_AND_SPIN" | "HOLD_SPINNING";
 
@@ -1249,30 +1246,17 @@ export function SlotMachine() {
                 const cellStyle = !isRevealed
                   ? "border-emerald-900/70 bg-gradient-to-b from-[#041d16] to-[#02110c] text-emerald-700/60"
                   : cell.kind === "MAJOR"
-                    ? "border-blue-400/80 bg-gradient-to-b from-blue-700 via-blue-900 to-slate-950 text-amber-200"
+                    ? "border-blue-400/80 bg-gradient-to-b from-blue-950/90 to-slate-950"
                     : cell.kind === "MINOR"
-                      ? "border-emerald-400/75 bg-gradient-to-b from-emerald-700 via-emerald-900 to-emerald-950 text-amber-200"
+                      ? "border-emerald-400/75 bg-gradient-to-b from-emerald-950/90 to-[#02150f]"
                       : cell.kind === "MINI"
-                        ? "border-amber-400/75 bg-gradient-to-b from-amber-600 via-amber-800 to-amber-950 text-amber-100"
-                        : cell.kind === "MEDIUM"
-                          ? "border-amber-500/45 bg-gradient-to-b from-[#0b4a38] to-[#05291f] text-amber-200"
-                          : "border-emerald-700/50 bg-gradient-to-b from-[#063125] to-[#031b14] text-emerald-100";
-
-                const displayValue =
-                  cell.kind === "MAJOR"
-                    ? "MAJOR"
-                    : cell.kind === "MINOR"
-                      ? "MINOR"
-                      : cell.kind === "MINI"
-                        ? "MINI"
-                        : displayMode === "DOLLARS"
-                          ? formatMoney(cell.credits * denomCents)
-                          : formatCredits(cell.credits);
+                        ? "border-amber-400/75 bg-gradient-to-b from-amber-950/90 to-[#02150f]"
+                        : "border-amber-500/45 bg-gradient-to-b from-[#063125] to-[#031b14]";
 
                 return (
                   <div
                     key={`top-${col}-${row}`}
-                    className={`relative flex h-9 flex-col items-center justify-center overflow-hidden rounded-lg border text-center transition-all duration-200 sm:h-11 ${cellStyle} ${
+                    className={`relative flex h-12 flex-col items-center justify-center overflow-hidden rounded-lg border text-center transition-all duration-200 sm:h-14 ${cellStyle} ${
                       isLocked
                         ? "scale-[1.03] border-amber-200 ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.75)]"
                         : isSpinningBonusReel
@@ -1283,28 +1267,13 @@ export function SlotMachine() {
                     }`}
                   >
                     {isRevealed ? (
-                      <div
-                        className={`flex flex-col items-center justify-center ${
-                          isSpinningBonusReel ? "animate-reel-spin" : ""
-                        }`}
-                      >
-                        <span className="font-mono text-[10px] leading-none font-black sm:text-xs">
-                          {displayValue}
-                        </span>
-                        {(cell.kind === "MINI" || cell.kind === "MINOR") && (
-                          <span className="mt-0.5 font-mono text-[8px] leading-none text-amber-200/85 sm:text-[9px]">
-                            {displayMode === "DOLLARS"
-                              ? formatMoney(
-                                  cell.kind === "MINOR"
-                                    ? getMinorCents(denomCents)
-                                    : getMiniCents(denomCents),
-                                )
-                              : `${formatCredits(
-                                  cell.kind === "MINOR" ? getMinorCredits() : getMiniCredits(),
-                                )} CR`}
-                          </span>
-                        )}
-                      </div>
+                      <GoldBallPrizeIcon
+                        cell={cell}
+                        denomCents={denomCents}
+                        majorCents={progressives.majorCents}
+                        locked={isLocked}
+                        spinning={isSpinningBonusReel}
+                      />
                     ) : (
                       <span
                         className="font-mono text-[10px] font-bold tracking-widest text-emerald-700/70 select-none"
@@ -1314,7 +1283,7 @@ export function SlotMachine() {
                       </span>
                     )}
                     {isLocked && (
-                      <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-300 text-[9px] font-black text-emerald-950 shadow">
+                      <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-300 text-[9px] font-black text-emerald-950 shadow">
                         ✓
                       </span>
                     )}

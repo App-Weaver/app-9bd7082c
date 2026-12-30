@@ -364,45 +364,47 @@ export function getFreeGamesAward(wildCount: number, isFreeGames: boolean): numb
 const SMALL_CASH_OPTIONS = [50, 75, 100, 150] as const;
 const MEDIUM_CASH_OPTIONS = [200, 250, 500] as const;
 
+function rollCashPrizeCell(betMult: BetMultiplier): TopPrizeCell {
+  // 78% Small Cash, 22% Medium Cash (mirrors 70/90 vs 20/90 cash weighting)
+  if (Math.random() < 70 / 90) {
+    const base = SMALL_CASH_OPTIONS[Math.floor(Math.random() * SMALL_CASH_OPTIONS.length)];
+    const credits = base * betMult;
+    return { kind: "SMALL", credits, label: `${credits}` };
+  }
+  const base = MEDIUM_CASH_OPTIONS[Math.floor(Math.random() * MEDIUM_CASH_OPTIONS.length)];
+  const credits = base * betMult;
+  return { kind: "MEDIUM", credits, label: `${credits}` };
+}
+
 /**
  * Populate all 15 squares of the Top Prize Matrix (grid[col][row])
- * Weighted odds:
- *  - 70% Small Cash (50, 75, 100, 150 cr × betMult)
- *  - 20% Medium Cash (200, 250, 500 cr × betMult)
- *  - 6%  MINI (500 cr × betMult)
- *  - 3%  MINOR (1250 cr × betMult)
- *  - 1%  (max 1/board) MAJOR Progressive
+ * Enforces at most ONE of each jackpot type (MINI, MINOR, MAJOR) across the 15 spaces.
  */
 export function generateTopMatrix(betMult: BetMultiplier): TopPrizeCell[][] {
-  // 1% chance (max 1/board) to place a MAJOR Progressive on the 5x3 matrix
-  const hasMajorBoard = Math.random() < 0.01;
-  const majorFlatIdx = hasMajorBoard ? Math.floor(Math.random() * 15) : -1;
-  const matrix: TopPrizeCell[][] = [];
+  const flatIndices = Array.from({ length: 15 }, (_, i) => i);
+  for (let i = flatIndices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [flatIndices[i], flatIndices[j]] = [flatIndices[j], flatIndices[i]];
+  }
 
+  let cursor = 0;
+  const majorFlatIdx = Math.random() < 0.01 ? flatIndices[cursor++] : -1;
+  const minorFlatIdx = Math.random() < 0.35 ? flatIndices[cursor++] : -1;
+  const miniFlatIdx = Math.random() < 0.6 ? flatIndices[cursor++] : -1;
+
+  const matrix: TopPrizeCell[][] = [];
   for (let col = 0; col < 5; col++) {
     const column: TopPrizeCell[] = [];
     for (let row = 0; row < 3; row++) {
-      if (col * 3 + row === majorFlatIdx) {
+      const idx = col * 3 + row;
+      if (idx === majorFlatIdx) {
         column.push({ kind: "MAJOR", credits: 0, label: "MAJOR" });
-        continue;
-      }
-
-      const r = Math.random() * 0.99;
-
-      if (r < 0.7) {
-        const base = SMALL_CASH_OPTIONS[Math.floor(Math.random() * SMALL_CASH_OPTIONS.length)];
-        const credits = base * betMult;
-        column.push({ kind: "SMALL", credits, label: `${credits}` });
-      } else if (r < 0.9) {
-        const base = MEDIUM_CASH_OPTIONS[Math.floor(Math.random() * MEDIUM_CASH_OPTIONS.length)];
-        const credits = base * betMult;
-        column.push({ kind: "MEDIUM", credits, label: `${credits}` });
-      } else if (r < 0.96) {
-        const credits = getMiniCredits();
-        column.push({ kind: "MINI", credits, label: "MINI" });
+      } else if (idx === minorFlatIdx) {
+        column.push({ kind: "MINOR", credits: getMinorCredits(), label: "MINOR" });
+      } else if (idx === miniFlatIdx) {
+        column.push({ kind: "MINI", credits: getMiniCredits(), label: "MINI" });
       } else {
-        const credits = getMinorCredits();
-        column.push({ kind: "MINOR", credits, label: "MINOR" });
+        column.push(rollCashPrizeCell(betMult));
       }
     }
     matrix.push(column);
@@ -437,62 +439,46 @@ export function spinReelStops(): [number, number, number, number, number] {
   ];
 }
 
-function rollWeightedPrizeCell(
-  betMult: BetMultiplier,
-  allowMajor: boolean,
-): TopPrizeCell {
-  if (allowMajor && Math.random() < 0.01) {
-    return { kind: "MAJOR", credits: 0, label: "MAJOR" };
-  }
-  const r = Math.random() * 0.99;
-  if (r < 0.7) {
-    const base = SMALL_CASH_OPTIONS[Math.floor(Math.random() * SMALL_CASH_OPTIONS.length)];
-    const credits = base * betMult;
-    return { kind: "SMALL", credits, label: `${credits}` };
-  }
-  if (r < 0.9) {
-    const base = MEDIUM_CASH_OPTIONS[Math.floor(Math.random() * MEDIUM_CASH_OPTIONS.length)];
-    const credits = base * betMult;
-    return { kind: "MEDIUM", credits, label: `${credits}` };
-  }
-  if (r < 0.96) {
-    const credits = getMiniCredits();
-    return { kind: "MINI", credits, label: "MINI" };
-  }
-  const credits = getMinorCredits();
-  return { kind: "MINOR", credits, label: "MINOR" };
-}
-
 /**
  * Dynamically generate an individual prize reel for every [col][row] space
  * whenever a new Top Prize Matrix (Hold & Spin) bonus game begins.
- * Each space gets its own freshly randomized reel of cash prizes & jackpots.
+ * Strictly enforces at most ONE icon of each jackpot type (MINI, MINOR, MAJOR)
+ * when totaled across all 15 reels (including already-locked triggering spaces).
+ * Different jackpot types may appear on separate reels or even the same reel.
  */
 export function generateDynamicSpacePrizeReels(
   betMult: BetMultiplier,
   locked: boolean[][],
   currentTopMatrix: TopPrizeCell[][],
 ): SpacePrizeReel[][] {
-  let boardAlreadyHasMajor = false;
+  let boardHasMajor = false;
+  let boardHasMinor = false;
+  let boardHasMini = false;
+
+  const unlockedCoords: [number, number][] = [];
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
-      if (locked[c][r] && currentTopMatrix[c][r]?.kind === "MAJOR") {
-        boardAlreadyHasMajor = true;
+      if (locked[c][r]) {
+        const kind = currentTopMatrix[c][r]?.kind;
+        if (kind === "MAJOR") boardHasMajor = true;
+        else if (kind === "MINOR") boardHasMinor = true;
+        else if (kind === "MINI") boardHasMini = true;
+      } else {
+        unlockedCoords.push([c, r]);
       }
     }
   }
 
-  // Pick at most one unlocked space that may include a MAJOR stop on its reel
-  const unlockedCoords: [number, number][] = [];
-  for (let c = 0; c < 5; c++) {
-    for (let r = 0; r < 3; r++) {
-      if (!locked[c][r]) unlockedCoords.push([c, r]);
-    }
-  }
-  const majorReelCoord =
-    !boardAlreadyHasMajor && unlockedCoords.length > 0 && Math.random() < 0.15
-      ? unlockedCoords[Math.floor(Math.random() * unlockedCoords.length)]
-      : null;
+  // Independently pick at most ONE unlocked reel for each remaining jackpot type
+  // (they can land on separate reels or the same reel, but never >1 of any type across all 15 reels)
+  const pickCoord = (chance: number): [number, number] | null => {
+    if (unlockedCoords.length === 0 || Math.random() >= chance) return null;
+    return unlockedCoords[Math.floor(Math.random() * unlockedCoords.length)];
+  };
+
+  const majorReelCoord = boardHasMajor ? null : pickCoord(0.15);
+  const minorReelCoord = boardHasMinor ? null : pickCoord(0.35);
+  const miniReelCoord = boardHasMini ? null : pickCoord(0.6);
 
   const reels: SpacePrizeReel[][] = [];
   for (let col = 0; col < 5; col++) {
@@ -501,19 +487,20 @@ export function generateDynamicSpacePrizeReels(
       const strip: TopPrizeCell[] = [];
       if (locked[col][row]) {
         strip.push(currentTopMatrix[col][row]);
+      } else {
+        if (majorReelCoord && majorReelCoord[0] === col && majorReelCoord[1] === row) {
+          strip.push({ kind: "MAJOR", credits: 0, label: "MAJOR" });
+        }
+        if (minorReelCoord && minorReelCoord[0] === col && minorReelCoord[1] === row) {
+          strip.push({ kind: "MINOR", credits: getMinorCredits(), label: "MINOR" });
+        }
+        if (miniReelCoord && miniReelCoord[0] === col && miniReelCoord[1] === row) {
+          strip.push({ kind: "MINI", credits: getMiniCredits(), label: "MINI" });
+        }
       }
-      const isMajorCandidate =
-        majorReelCoord !== null && majorReelCoord[0] === col && majorReelCoord[1] === row;
-      let placedMajorOnStrip = false;
 
       while (strip.length < PRIZE_REEL_STOPS) {
-        if (isMajorCandidate && !placedMajorOnStrip && strip.length === PRIZE_REEL_STOPS - 1) {
-          strip.push({ kind: "MAJOR", credits: 0, label: "MAJOR" });
-          placedMajorOnStrip = true;
-        } else {
-          const cell = rollWeightedPrizeCell(betMult, false);
-          strip.push(cell);
-        }
+        strip.push(rollCashPrizeCell(betMult));
       }
 
       // Shuffle unlocked space reels so every space has a distinct stop order
@@ -793,13 +780,16 @@ export function runHoldAndSpinStep(
 } {
   let currentlyLocked = 0;
   let majorAlreadyLocked = false;
+  let minorAlreadyLocked = false;
+  let miniAlreadyLocked = false;
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
       if (locked[c][r]) {
         currentlyLocked++;
-        if (topMatrix && topMatrix[c][r]?.kind === "MAJOR") {
-          majorAlreadyLocked = true;
-        }
+        const kind = topMatrix?.[c]?.[r]?.kind;
+        if (kind === "MAJOR") majorAlreadyLocked = true;
+        else if (kind === "MINOR") minorAlreadyLocked = true;
+        else if (kind === "MINI") miniAlreadyLocked = true;
       }
     }
   }
@@ -812,11 +802,9 @@ export function runHoldAndSpinStep(
     return { newBalls, nextLocked, nextTopMatrix, totalLocked: currentlyLocked };
   }
 
-  // Per-respin probability of landing a coin: 18% (dropping to 12% once 12+ spots locked),
-  // distributed evenly across unlocked coordinates.
-  const targetRespinChance =
+  // Per-unlocked-cell probability of landing a Gold Ball: 18% (dropping to 12% once 12+ spots locked)
+  const perCellChance =
     currentlyLocked >= 12 ? HOLD_SPIN_BALL_CHANCE_HIGH : HOLD_SPIN_BALL_CHANCE;
-  const perCellChance = 1 - Math.pow(1 - targetRespinChance, 1 / unlockedCount);
 
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
@@ -827,15 +815,18 @@ export function runHoldAndSpinStep(
           newBalls.push([c, r]);
           if (nextTopMatrix && prizeReels && prizeReels[c]?.[r]?.length) {
             const strip = prizeReels[c][r];
-            const eligible = majorAlreadyLocked
-              ? strip.filter((cell) => cell.kind !== "MAJOR")
-              : strip;
+            const eligible = strip.filter((cell) => {
+              if (cell.kind === "MAJOR" && majorAlreadyLocked) return false;
+              if (cell.kind === "MINOR" && minorAlreadyLocked) return false;
+              if (cell.kind === "MINI" && miniAlreadyLocked) return false;
+              return true;
+            });
             const pool = eligible.length > 0 ? eligible : strip;
             const landed = pool[Math.floor(Math.random() * pool.length)];
             nextTopMatrix[c][r] = landed;
-            if (landed.kind === "MAJOR") {
-              majorAlreadyLocked = true;
-            }
+            if (landed.kind === "MAJOR") majorAlreadyLocked = true;
+            else if (landed.kind === "MINOR") minorAlreadyLocked = true;
+            else if (landed.kind === "MINI") miniAlreadyLocked = true;
           }
         }
       }

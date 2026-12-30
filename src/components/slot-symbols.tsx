@@ -1,7 +1,139 @@
 "use client";
 
 import React from "react";
-import type { SymbolId } from "@/lib/slot-engine";
+import {
+  formatCredits,
+  getMiniCredits,
+  getMinorCredits,
+  type DenomCents,
+  type SymbolId,
+  type TopPrizeCell,
+} from "@/lib/slot-engine";
+
+export function GoldBallPrizeIcon({
+  cell,
+  denomCents,
+  majorCents,
+  locked = false,
+  spinning = false,
+}: {
+  cell: TopPrizeCell;
+  denomCents: DenomCents;
+  majorCents: number;
+  locked?: boolean;
+  spinning?: boolean;
+}) {
+  const isJackpot = cell.kind === "MINI" || cell.kind === "MINOR" || cell.kind === "MAJOR";
+  const creditsNum =
+    cell.kind === "MAJOR"
+      ? Math.round(majorCents / denomCents)
+      : cell.kind === "MINOR"
+        ? getMinorCredits()
+        : cell.kind === "MINI"
+          ? getMiniCredits()
+          : cell.credits;
+
+  const creditsText = formatCredits(creditsNum);
+  const rimStroke =
+    cell.kind === "MAJOR"
+      ? "#60A5FA"
+      : cell.kind === "MINOR"
+        ? "#34D399"
+        : cell.kind === "MINI"
+          ? "#FDE047"
+          : "#FEF08A";
+
+  const mainFontSize =
+    creditsText.length >= 6 ? 11.5 : creditsText.length >= 5 ? 13 : creditsText.length >= 4 ? 15 : 18;
+
+  return (
+    <span
+      className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full sm:h-12 sm:w-12 ${
+        locked ? "animate-ball-lock" : ""
+      } ${spinning ? "animate-reel-spin" : ""}`}
+      aria-label={isJackpot ? `${cell.kind} ${creditsText} credits` : `${creditsText} credits`}
+    >
+      <svg viewBox="0 0 64 64" className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.75)]">
+        <defs>
+          <radialGradient id="topGoldBallGrad" cx="32%" cy="26%" r="72%">
+            <stop offset="0%" stopColor="#FFFBEB" />
+            <stop offset="28%" stopColor="#FDE047" />
+            <stop offset="70%" stopColor="#D97706" />
+            <stop offset="100%" stopColor="#78350F" />
+          </radialGradient>
+        </defs>
+        <circle
+          cx="32"
+          cy="32"
+          r="29"
+          fill="url(#topGoldBallGrad)"
+          stroke={rimStroke}
+          strokeWidth={isJackpot ? "3.4" : "2.4"}
+        />
+        <ellipse
+          cx="23"
+          cy="18"
+          rx="10"
+          ry="5"
+          transform="rotate(-24 23 18)"
+          fill="#FFFFFF"
+          opacity="0.55"
+        />
+        {isJackpot ? (
+          <>
+            <text
+              x="32"
+              y="28"
+              textAnchor="middle"
+              fontSize="11.5"
+              fontWeight="900"
+              fill={cell.kind === "MAJOR" ? "#1E3A8A" : cell.kind === "MINOR" ? "#064E3B" : "#451A03"}
+              fontFamily="ui-sans-serif, system-ui, sans-serif"
+            >
+              {cell.kind}
+            </text>
+            <text
+              x="32"
+              y="43"
+              textAnchor="middle"
+              fontSize={creditsText.length >= 6 ? "9.5" : "11"}
+              fontWeight="900"
+              fill="#451A03"
+              fontFamily="ui-monospace, SFMono-Regular, monospace"
+            >
+              {creditsText}
+            </text>
+          </>
+        ) : (
+          <>
+            <text
+              x="32"
+              y="36"
+              textAnchor="middle"
+              fontSize={mainFontSize}
+              fontWeight="900"
+              fill="#451A03"
+              fontFamily="ui-monospace, SFMono-Regular, monospace"
+            >
+              {creditsText}
+            </text>
+            <text
+              x="32"
+              y="48"
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="900"
+              fill="#78350F"
+              fontFamily="ui-sans-serif, system-ui, sans-serif"
+            >
+              CR
+            </text>
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
 
 export function GoldBallBadge({
   size = "md",
