@@ -68,6 +68,62 @@ body {
   animation: reel-spin 110ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+/* True vertical reel strip physics: ~60ms upward anticipation wind-up */
+@keyframes reel-windup {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-reel-windup {
+  animation: reel-windup 60ms cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  will-change: transform;
+}
+
+/* Seamless continuous downward strip scroll (top half & bottom half identical: -50% -> 0%) */
+@keyframes reel-strip-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.animate-reel-strip-fast {
+  animation: reel-strip-down 240ms linear infinite;
+  will-change: transform;
+}
+
+.animate-reel-strip-teaser {
+  animation: reel-strip-down 380ms linear infinite;
+  will-change: transform;
+}
+
+/* Mechanical downward overshoot + crisp spring-back settle */
+@keyframes reel-settle {
+  0% {
+    transform: translate3d(0, -18px, 0);
+  }
+  52% {
+    transform: translate3d(0, 10px, 0);
+  }
+  78% {
+    transform: translate3d(0, -3px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-reel-settle {
+  animation: reel-settle 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
 @keyframes marquee-bulb {
   0%,
   100% {

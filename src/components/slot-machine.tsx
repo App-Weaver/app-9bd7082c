@@ -35,6 +35,7 @@ import {
   type SpacePrizeReel,
   type SpinOutcome,
   type SpinStats,
+  type SymbolId,
   type TopPrizeCell,
 } from "@/lib/slot-engine";
 import {
@@ -54,6 +55,24 @@ import { SaveSlotsModal } from "./save-slots-modal";
 import { GoldBallBadge, GoldBallPrizeIcon, SlotSymbolArt } from "./slot-symbols";
 
 type GamePhase = "IDLE" | "SPINNING" | "HOLD_AND_SPIN" | "HOLD_SPINNING";
+type ReelMotion = "idle" | "windup" | "scrolling" | "settling";
+
+// 6-symbol visual strips per reel (doubled to 12 during scroll for seamless -50% -> 0% downward loop)
+const SCROLL_STRIP_PER_COL: SymbolId[][] = [
+  ["RED7", "BAR3", "WATERMELON", "WILD", "PLUM", "GOLD_COIN"],
+  ["BLUE7BAR", "ORANGE", "BAR2", "GOLD_COIN", "LEMON", "RED7"],
+  ["BAR1", "WILD", "PLUM", "RED7", "WATERMELON", "BAR3"],
+  ["GOLD_COIN", "LEMON", "BLUE7BAR", "BAR2", "ORANGE", "WILD"],
+  ["WATERMELON", "BAR3", "GOLD_COIN", "RED7", "BAR1", "PLUM"],
+];
+
+// Raised 3D gold ridge gradients (rounded-peak inverted-V cross-section: bright center peak sloping down both sides)
+const GOLD_RIDGE_H =
+  "linear-gradient(180deg, #713f12 0%, #b45309 18%, #eab308 36%, #fef9c3 50%, #eab308 64%, #b45309 82%, #713f12 100%)";
+const GOLD_RIDGE_V =
+  "linear-gradient(90deg, #713f12 0%, #b45309 18%, #eab308 36%, #fef9c3 50%, #eab308 64%, #b45309 82%, #713f12 100%)";
+const GOLD_RIDGE_JOINT =
+  "radial-gradient(circle at 50% 50%, #fef9c3 0%, #eab308 42%, #b45309 75%, #713f12 100%)";
 
 interface HoldAndSpinState {
   locked: boolean[][];
@@ -131,6 +150,9 @@ export function SlotMachine() {
     false,
     false,
   ]);
+  const [reelMotion, setReelMotion] = useState<
+    [ReelMotion, ReelMotion, ReelMotion, ReelMotion, ReelMotion]
+  >(["idle", "idle", "idle", "idle", "idle"]);
   const [anticipationReels, setAnticipationReels] = useState<
     [boolean, boolean, boolean, boolean, boolean]
   >([false, false, false, false, false]);
@@ -208,6 +230,7 @@ export function SlotMachine() {
       pendingOutcomeRef.current = null;
       setAutoSpin(false);
       setReelSpinning([false, false, false, false, false]);
+      setReelMotion(["idle", "idle", "idle", "idle", "idle"]);
       setAnticipationReels([false, false, false, false, false]);
       setCelebrationOverlay(null);
       setBalanceCents(snap.balanceCents);
@@ -353,6 +376,7 @@ export function SlotMachine() {
     ) => {
       pendingOutcomeRef.current = null;
       setReelSpinning([false, false, false, false, false]);
+      setReelMotion(["idle", "idle", "idle", "idle", "idle"]);
       setAnticipationReels([false, false, false, false, false]);
       setGrid(outcome.grid);
       setLineWins(outcome.lineWins);
@@ -550,19 +574,32 @@ export function SlotMachine() {
 
       setPhase("SPINNING");
       setReelSpinning([true, true, true, true, true]);
+      setReelMotion(["windup", "windup", "windup", "windup", "windup"]);
       setAnticipationReels([false, false, false, false, false]);
       setStatusBanner(isFG ? "FREE SPINNING..." : "GOOD LUCK!");
       slotAudio.playSpinStart();
 
-      // Staggered reel stops with anticipation slow-down on R4/R5
-      const baseStopTimes = [280, 440, 600, 760, 920];
-      const stopTimes = [...baseStopTimes];
-      if (outcome.anticipationReels[3]) {
-        stopTimes[3] += 480;
-        stopTimes[4] += 540;
-      }
-      if (outcome.anticipationReels[4]) {
-        stopTimes[4] += 480;
+      // ~60ms upward anticipation wind-up -> accelerate into fast downward strip scroll
+      schedule(() => {
+        setReelMotion((prev) =>
+          prev.map((m) => (m === "windup" ? "scrolling" : m)) as [
+            ReelMotion,
+            ReelMotion,
+            ReelMotion,
+            ReelMotion,
+            ReelMotion,
+          ],
+        );
+      }, 60);
+
+      // Sequential Reel 1 -> Reel 5 stops; Wild-only anticipation teaser (+520ms) when 2+ Wilds landed on earlier reels
+      const stopTimes = [360, 520, 680, 840, 1000];
+      for (let col = 1; col < 5; col++) {
+        if (outcome.anticipationReels[col]) {
+          for (let k = col; k < 5; k++) {
+            stopTimes[k] += 520;
+          }
+        }
       }
 
       let runningBalls = 0;
@@ -575,6 +612,32 @@ export function SlotMachine() {
             next[col] = false;
             return next;
           });
+          setReelMotion((prev) => {
+            const next = [...prev] as [
+              ReelMotion,
+              ReelMotion,
+              ReelMotion,
+              ReelMotion,
+              ReelMotion,
+            ];
+            next[col] = "settling";
+            return next;
+          });
+          schedule(() => {
+            setReelMotion((prev) => {
+              if (prev[col] !== "settling") return prev;
+              const next = [...prev] as [
+                ReelMotion,
+                ReelMotion,
+                ReelMotion,
+                ReelMotion,
+                ReelMotion,
+              ];
+              next[col] = "idle";
+              return next;
+            });
+          }, 220);
+
           setGrid((prev) => {
             const next = prev.map((c) => [...c]);
             next[col] = outcome.grid[col];
@@ -598,19 +661,26 @@ export function SlotMachine() {
             slotAudio.playWildLand(runningWilds);
           }
 
-          // Trigger anticipation highlight on R4 or R5
-          if (col === 2 && outcome.anticipationReels[3]) {
-            setAnticipationReels([false, false, false, true, outcome.anticipationReels[4]]);
+          // Wild-only anticipation highlight on the next unstopped reel when 2+ Wilds have landed
+          if (col < 4 && outcome.anticipationReels[col + 1]) {
+            const nextAnticipation: [boolean, boolean, boolean, boolean, boolean] = [
+              false,
+              false,
+              false,
+              false,
+              false,
+            ];
+            nextAnticipation[col + 1] = true;
+            setAnticipationReels(nextAnticipation);
             slotAudio.playAnticipation();
-          } else if (col === 3 && outcome.anticipationReels[4]) {
-            setAnticipationReels([false, false, false, false, true]);
-            slotAudio.playAnticipation();
+          } else {
+            setAnticipationReels([false, false, false, false, false]);
           }
 
           if (col === 4) {
             schedule(() => {
               finalizeSpinOutcome(outcome, freshMatrix, isFG, betCents);
-            }, 90);
+            }, 160);
           }
         }, stopTimes[col]);
       }
@@ -994,6 +1064,7 @@ export function SlotMachine() {
     setFreeGamesTotalWinCents(0);
     setPhase("IDLE");
     setReelSpinning([false, false, false, false, false]);
+      setReelMotion(["idle", "idle", "idle", "idle", "idle"]);
     setAnticipationReels([false, false, false, false, false]);
     setLineWins([]);
     setLastWinCents(0);
@@ -1267,9 +1338,53 @@ export function SlotMachine() {
                   : "Bonus Spheres Reveal Matching Prizes"}
             </span>
           </div>
-          <div className="mx-auto grid max-w-[440px] grid-cols-5 gap-1 rounded-xl border-2 border-amber-200/90 bg-gradient-to-b from-[#fef08a] via-[#eab308] to-[#a16207] p-1.5 shadow-[inset_0_2px_4px_rgba(255,255,255,0.65),inset_0_-3px_6px_rgba(120,53,15,0.65),0_4px_14px_rgba(0,0,0,0.45)] sm:gap-1.5">
-            {[0, 1, 2].map((row) =>
-              [0, 1, 2, 3, 4].map((col) => {
+          {/* Uniform 5px raised 3D gold ridge outer frame & interior dividers, strictly sharp 90° corners, shadowless pure black cells */}
+          <div
+            className="mx-auto grid max-w-[440px] rounded-none"
+            style={{
+              gridTemplateColumns:
+                "5px minmax(0,1fr) 5px minmax(0,1fr) 5px minmax(0,1fr) 5px minmax(0,1fr) 5px minmax(0,1fr) 5px",
+              gridTemplateRows: "5px auto 5px auto 5px auto 5px",
+            }}
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((gr) =>
+              [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((gc) => {
+                const isRowRidge = gr % 2 === 0;
+                const isColRidge = gc % 2 === 0;
+
+                if (isRowRidge && isColRidge) {
+                  return (
+                    <div
+                      key={`ridge-j-${gr}-${gc}`}
+                      className="rounded-none"
+                      style={{ background: GOLD_RIDGE_JOINT }}
+                      aria-hidden="true"
+                    />
+                  );
+                }
+                if (isRowRidge) {
+                  return (
+                    <div
+                      key={`ridge-h-${gr}-${gc}`}
+                      className="rounded-none"
+                      style={{ background: GOLD_RIDGE_H }}
+                      aria-hidden="true"
+                    />
+                  );
+                }
+                if (isColRidge) {
+                  return (
+                    <div
+                      key={`ridge-v-${gr}-${gc}`}
+                      className="rounded-none"
+                      style={{ background: GOLD_RIDGE_V }}
+                      aria-hidden="true"
+                    />
+                  );
+                }
+
+                const row = (gr - 1) / 2;
+                const col = (gc - 1) / 2;
                 const isLocked = holdSpin
                   ? holdSpin.locked[col][row]
                   : postBonusLocked
@@ -1290,27 +1405,15 @@ export function SlotMachine() {
                     ? spaceReel[(prizeReelTick + col * 3 + row * 2) % spaceReel.length]
                     : topMatrix[col][row];
 
-                const cellStyle = !isRevealed
-                  ? "border-[#854d0e]/85 bg-gradient-to-b from-[#78350f] via-[#92400e] to-[#451a03] shadow-[inset_0_2px_5px_rgba(0,0,0,0.55),inset_0_-1px_3px_rgba(254,240,138,0.22)]"
-                  : "border-[#fef08a]/85 bg-gradient-to-b from-[#fde047] via-[#ca8a04] to-[#854d0e] shadow-[inset_0_2px_4px_rgba(255,255,255,0.5),inset_0_-3px_6px_rgba(69,26,3,0.6)]";
-
                 return (
                   <div
                     key={`top-${col}-${row}`}
-                    className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-lg border text-center transition-all duration-200 ${cellStyle} ${
-                      isLocked
-                        ? "scale-[1.02] border-amber-100 shadow-[0_0_12px_rgba(254,240,138,0.75)]"
-                        : isSpinningBonusReel
-                          ? "border-amber-200 shadow-[0_0_8px_rgba(254,240,138,0.45)]"
-                          : matchesBottomCoin
-                            ? "border-amber-100 shadow-[0_0_10px_rgba(254,240,138,0.5)]"
-                            : ""
-                    }`}
+                    className="relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-none bg-black text-center"
                   >
-                    {/* Faded inner gradient border with rounded corners when locked in */}
+                    {/* Crisp sharp inner border when locked in (zero shadows inside black cell) */}
                     {isLocked && (
                       <div
-                        className="pointer-events-none absolute inset-[2px] z-10 rounded-md border-[2.5px] border-amber-100/80 shadow-[inset_0_0_10px_rgba(254,240,138,0.85),inset_0_0_4px_rgba(255,255,255,0.65)]"
+                        className="pointer-events-none absolute inset-0 z-10 rounded-none border-2 border-amber-300/90"
                         aria-hidden="true"
                       />
                     )}
@@ -1322,7 +1425,7 @@ export function SlotMachine() {
                       />
                     ) : (
                       <span
-                        className="font-mono text-[10px] font-bold tracking-widest text-amber-200/45 select-none"
+                        className="font-mono text-[10px] font-bold tracking-widest text-amber-200/35 select-none"
                         aria-hidden="true"
                       >
                         {holdSpin ? "REEL" : "•"}
@@ -1334,6 +1437,15 @@ export function SlotMachine() {
             )}
           </div>
         </div>
+
+        {/* Hidden SVG filter for authentic vertical-only reel motion blur */}
+        <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
+          <defs>
+            <filter id="reelVerticalBlur" x="-5%" y="-15%" width="110%" height="130%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="0 2.4" />
+            </filter>
+          </defs>
+        </svg>
 
         {/* BOTTOM GRID: 5x3 CONTINUOUS 3D WHITE CYLINDRICAL REELS + BLACK SILVER-DOT FRAMES */}
         <div className="px-2.5 py-1.5 sm:px-3">
@@ -1348,13 +1460,15 @@ export function SlotMachine() {
 
               {[0, 1, 2, 3, 4].map((col) => {
                 const isSpinningCol = reelSpinning[col];
+                const motion = reelMotion[col];
                 const isAnticipating = anticipationReels[col] && isSpinningCol;
+                const baseStrip = SCROLL_STRIP_PER_COL[col];
 
                 return (
                   <React.Fragment key={`reel-wrap-${col}`}>
-                    {/* Continuous 3D white cylindrical slot reel */}
+                    {/* Continuous 3D white cylindrical slot reel window (overflow: hidden) */}
                     <div
-                      className={`relative flex flex-1 flex-col overflow-hidden transition ${
+                      className={`relative h-[198px] flex-1 overflow-hidden transition sm:h-[240px] ${
                         isAnticipating
                           ? "animate-anticipation ring-2 ring-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.75)]"
                           : ""
@@ -1369,30 +1483,61 @@ export function SlotMachine() {
                         className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_16px_18px_-8px_rgba(15,23,42,0.44),inset_0_-16px_18px_-8px_rgba(15,23,42,0.44),inset_6px_0_8px_-6px_rgba(15,23,42,0.22),inset_-6px_0_8px_-6px_rgba(15,23,42,0.22)]"
                         aria-hidden="true"
                       />
-                      {[0, 1, 2].map((row) => {
-                        const cell = grid[col][row];
-                        const isWinCell =
-                          !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
 
-                        return (
-                          <div
-                            key={`cell-${col}-${row}`}
-                            className={`relative flex h-[66px] items-center justify-center overflow-hidden transition-all sm:h-[80px] ${
-                              isWinCell
-                                ? "z-[5] bg-amber-300/25 ring-2 ring-amber-400/90 ring-inset"
-                                : ""
-                            }`}
-                          >
+                      {motion === "scrolling" ? (
+                        /* Continuous vertically scrolling strip translating smoothly DOWNWARD (-50% -> 0%) */
+                        <div
+                          className={`flex flex-col ${
+                            isAnticipating
+                              ? "animate-reel-strip-teaser"
+                              : "animate-reel-strip-fast"
+                          }`}
+                          style={{ filter: "url(#reelVerticalBlur)" }}
+                        >
+                          {[...baseStrip, ...baseStrip].map((sym, idx) => (
                             <div
-                              className={`h-[56px] w-[66px] sm:h-[68px] sm:w-[80px] ${
-                                isSpinningCol ? "animate-reel-spin blur-[1px]" : ""
-                              }`}
+                              key={`scroll-${col}-${idx}`}
+                              className="flex h-[66px] shrink-0 items-center justify-center sm:h-[80px]"
                             >
-                              <SlotSymbolArt symbol={cell.symbol} />
+                              <div className="h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]">
+                                <SlotSymbolArt symbol={sym} />
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          ))}
+                        </div>
+                      ) : (
+                        /* Landed 3-row strip: windup (~60ms up), mechanical overshoot + spring-back settle, or idle */
+                        <div
+                          className={`flex flex-col ${
+                            motion === "windup"
+                              ? "animate-reel-windup"
+                              : motion === "settling"
+                                ? "animate-reel-settle"
+                                : ""
+                          }`}
+                        >
+                          {[0, 1, 2].map((row) => {
+                            const cell = grid[col][row];
+                            const isWinCell =
+                              !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
+
+                            return (
+                              <div
+                                key={`cell-${col}-${row}`}
+                                className={`relative flex h-[66px] shrink-0 items-center justify-center overflow-hidden transition-colors sm:h-[80px] ${
+                                  isWinCell
+                                    ? "z-[5] bg-amber-300/25 ring-2 ring-amber-400/90 ring-inset"
+                                    : ""
+                                }`}
+                              >
+                                <div className="h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]">
+                                  <SlotSymbolArt symbol={cell.symbol} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Black vertical divider frame (between reels & outer right of Reel 5) */}

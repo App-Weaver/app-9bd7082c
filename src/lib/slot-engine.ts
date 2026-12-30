@@ -883,23 +883,17 @@ export function evaluateSpinGrid(
 
   let wildCount = 0;
   let goldBallCount = 0;
-  let wildsFirst3 = 0;
-  let ballsFirst3 = 0;
-  let wildsFirst4 = 0;
-  let ballsFirst4 = 0;
+  const wildsPerReel = [0, 0, 0, 0, 0];
 
   for (let col = 0; col < 5; col++) {
     for (let row = 0; row < 3; row++) {
       const cell = grid[col][row];
       if (cell.symbol === "WILD") {
         wildCount++;
-        if (col < 3) wildsFirst3++;
-        if (col < 4) wildsFirst4++;
+        wildsPerReel[col]++;
       }
       if (cell.hasGoldBall) {
         goldBallCount++;
-        if (col < 3) ballsFirst3++;
-        if (col < 4) ballsFirst4++;
       }
     }
   }
@@ -908,9 +902,22 @@ export function evaluateSpinGrid(
   const freeGamesAwarded = getFreeGamesAward(wildCount, isFreeGames);
   const triggersHoldAndSpin = goldBallCount >= threshold;
 
-  // Reel anticipation slow-down on R4/R5 when R1-R3 already have 2+ Wilds or 4+ Bonus Spheres
-  const r4Anticipation = wildsFirst3 >= 2 || ballsFirst3 >= 4;
-  const r5Anticipation = wildsFirst4 >= 2 || ballsFirst4 >= 4;
+  // Wild-only anticipation teaser: activate ONLY when 2+ Wild/Free Games symbols
+  // have already landed on earlier reels (Bonus Spheres never trigger slowdown).
+  const anticipationReels: [boolean, boolean, boolean, boolean, boolean] = [
+    false,
+    false,
+    false,
+    false,
+    false,
+  ];
+  let cumulativeWilds = 0;
+  for (let col = 0; col < 5; col++) {
+    if (cumulativeWilds >= 2) {
+      anticipationReels[col] = true;
+    }
+    cumulativeWilds += wildsPerReel[col];
+  }
 
   return {
     stops,
@@ -922,7 +929,7 @@ export function evaluateSpinGrid(
     goldBallCount,
     freeGamesAwarded,
     triggersHoldAndSpin,
-    anticipationReels: [false, false, false, r4Anticipation, r5Anticipation],
+    anticipationReels,
   };
 }
 

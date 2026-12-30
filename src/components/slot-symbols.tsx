@@ -45,30 +45,21 @@ export function GoldBallPrizeIcon({
           ? "url(#textMajorGrad)"
           : "#FFFFFF";
 
-  const dropShadowClass =
-    cell.kind === "MINI"
-      ? "drop-shadow-[0_0_6px_rgba(249,115,22,0.7)]"
-      : cell.kind === "MINOR"
-        ? "drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]"
-        : cell.kind === "MAJOR"
-          ? "drop-shadow-[0_0_6px_rgba(16,185,129,0.7)]"
-          : "drop-shadow-[0_0_6px_rgba(250,204,21,0.65)]";
-
-  // Horizontal squish (scaleX) keeping font height fixed at 50% of cell height (fontSize=32 in 64x64)
+  // Horizontal squish (scaleX) keeping font height fixed at 60% of cell height (fontSize=38.5 in 64x64)
   const len = label.length;
   const scaleX = isJackpot
     ? len <= 4
-      ? 0.66
-      : 0.54
+      ? 0.56
+      : 0.45
     : len <= 2
-      ? 0.96
+      ? 0.84
       : len === 3
-        ? 0.78
+        ? 0.65
         : len === 4
-          ? 0.6
+          ? 0.5
           : len === 5
-            ? 0.49
-            : 0.42;
+            ? 0.4
+            : 0.34;
 
   return (
     <span
@@ -77,7 +68,7 @@ export function GoldBallPrizeIcon({
       } ${spinning ? "animate-reel-spin" : ""}`}
       aria-label={label}
     >
-      <svg viewBox="0 0 64 64" className={`h-full w-full ${dropShadowClass}`}>
+      <svg viewBox="0 0 64 64" className="h-full w-full">
         <defs>
           {/* Credit Sphere: Yellow glowing sphere with orange bottom tinge */}
           <radialGradient id="topSphereCreditGrad" cx="38%" cy="24%" r="74%">
@@ -120,20 +111,20 @@ export function GoldBallPrizeIcon({
             <stop offset="100%" stopColor="#064E3B" />
           </radialGradient>
 
-          {/* Jackpot Text Vertical Gradients: White on top -> Jackpot color on bottom */}
-          <linearGradient id="textMiniGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          {/* Jackpot Text Vertical Gradients (userSpaceOnUse for uniform color across all letters) */}
+          <linearGradient id="textMiniGrad" gradientUnits="userSpaceOnUse" x1="0" y1="-19" x2="0" y2="19">
             <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="42%" stopColor="#FFEDD5" />
+            <stop offset="44%" stopColor="#FFEDD5" />
             <stop offset="100%" stopColor="#F97316" />
           </linearGradient>
-          <linearGradient id="textMinorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <linearGradient id="textMinorGrad" gradientUnits="userSpaceOnUse" x1="0" y1="-19" x2="0" y2="19">
             <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="42%" stopColor="#DBEAFE" />
+            <stop offset="44%" stopColor="#DBEAFE" />
             <stop offset="100%" stopColor="#3B82F6" />
           </linearGradient>
-          <linearGradient id="textMajorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <linearGradient id="textMajorGrad" gradientUnits="userSpaceOnUse" x1="0" y1="-19" x2="0" y2="19">
             <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="42%" stopColor="#D1FAE5" />
+            <stop offset="44%" stopColor="#D1FAE5" />
             <stop offset="100%" stopColor="#22C55E" />
           </linearGradient>
         </defs>
@@ -161,22 +152,22 @@ export function GoldBallPrizeIcon({
           opacity="0.62"
         />
 
-        {/* Centered text at 50% of cell height (fontSize=32 in 64x64) with scaleX squish */}
+        {/* Centered text at 60% of cell height (fontSize=38.5 in 64x64) with scaleX squish */}
         <g transform={`translate(32, 33) scale(${scaleX}, 1)`}>
-          {/* Embossed drop shadow */}
+          {/* Embossed black border backing */}
           <text
             x="0"
-            y="2.2"
+            y="2.4"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize="32"
+            fontSize="38.5"
             fontWeight="900"
             fill="#000000"
             stroke="#000000"
-            strokeWidth="6.4"
+            strokeWidth="7.2"
             strokeLinejoin="round"
             paintOrder="stroke"
-            opacity="0.72"
+            opacity="0.78"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
           >
             {label}
@@ -187,11 +178,11 @@ export function GoldBallPrizeIcon({
             y="0"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize="32"
+            fontSize="38.5"
             fontWeight="900"
             fill={textFill}
             stroke="#000000"
-            strokeWidth="5.2"
+            strokeWidth="5.8"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -272,32 +263,69 @@ export function SlotSymbolArt({
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="WILD FREE GAMES">
           <defs>
-            {/* 3D Beveled Gold Gradient for WILD */}
-            <linearGradient id="wild3dGold" x1="0%" y1="0%" x2="0%" y2="100%">
+            {/* userSpaceOnUse gradients so outer letters (W/D, F/S) match inner letters identically */}
+            <linearGradient id="wild3dGold" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="41">
               <stop offset="0%" stopColor="#FFFBEB" />
-              <stop offset="28%" stopColor="#FDE047" />
-              <stop offset="62%" stopColor="#F59E0B" />
+              <stop offset="30%" stopColor="#FDE047" />
+              <stop offset="68%" stopColor="#F59E0B" />
               <stop offset="100%" stopColor="#B45309" />
             </linearGradient>
-            {/* 3D Beveled Emerald-Gold Gradient for FREE GAMES */}
-            <linearGradient id="wild3dSub" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="35%" stopColor="#FEF08A" />
-              <stop offset="72%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#92400E" />
+            <linearGradient id="wild3dSub" gradientUnits="userSpaceOnUse" x1="0" y1="53" x2="0" y2="68">
+              <stop offset="0%" stopColor="#FFFBEB" />
+              <stop offset="32%" stopColor="#FDE047" />
+              <stop offset="70%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#B45309" />
             </linearGradient>
-            {/* Subtle ground contact shadow under FREE GAMES */}
+            {/* Ground contact shadow rendered strictly behind all lettering */}
             <radialGradient id="wildGroundShadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#000000" stopOpacity="0.42" />
-              <stop offset="60%" stopColor="#000000" stopOpacity="0.16" />
+              <stop offset="0%" stopColor="#000000" stopOpacity="0.45" />
+              <stop offset="62%" stopColor="#000000" stopOpacity="0.18" />
               <stop offset="100%" stopColor="#000000" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Subtle ground contact shadow so FREE GAMES sits on an unseen surface */}
-          <ellipse cx="50" cy="75.5" rx="41" ry="4.8" fill="url(#wildGroundShadow)" />
+          {/* Ground contact & drop shadow strictly BEHIND all lettering */}
+          <g aria-hidden="true">
+            <ellipse cx="50" cy="74.5" rx="43" ry="5" fill="url(#wildGroundShadow)" />
+            <text
+              x="50"
+              y="45.5"
+              textAnchor="middle"
+              textLength="86"
+              lengthAdjust="spacingAndGlyphs"
+              fontSize="36"
+              fontWeight="900"
+              fill="#000000"
+              stroke="#000000"
+              strokeWidth="5"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              opacity="0.24"
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              WILD
+            </text>
+            <text
+              x="50"
+              y="71.2"
+              textAnchor="middle"
+              textLength="86"
+              lengthAdjust="spacingAndGlyphs"
+              fontSize="16.5"
+              fontWeight="900"
+              fill="#000000"
+              stroke="#000000"
+              strokeWidth="4.2"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              opacity="0.24"
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              FREE GAMES
+            </text>
+          </g>
 
-          {/* WILD: 3D beveled extrusion + front face, exact same width as FREE GAMES (86px) */}
+          {/* WILD: 3D beveled extrusion + bright front face (86px width) */}
           <text
             x="50"
             y="43.5"
@@ -350,7 +378,7 @@ export function SlotSymbolArt({
             WILD
           </text>
 
-          {/* FREE GAMES: 3D beveled extrusion + front face, exact same width (86px) */}
+          {/* FREE GAMES: 3D beveled extrusion + uniform-color front face (exact same 86px width) */}
           <text
             x="50"
             y="69.5"
@@ -465,32 +493,50 @@ export function SlotSymbolArt({
               <stop offset="75%" stopColor="#B91C1C" />
               <stop offset="100%" stopColor="#7F1D1D" />
             </linearGradient>
+            <linearGradient id="red7SilverBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="28%" stopColor="#E2E8F0" />
+              <stop offset="56%" stopColor="#94A3B8" />
+              <stop offset="82%" stopColor="#CBD5E1" />
+              <stop offset="100%" stopColor="#475569" />
+            </linearGradient>
           </defs>
+          {/* Subtle drop shadow behind */}
           <path
             d="M23 15 H79 L79 28 L48 75 H30 L60 28 H23 Z"
             fill="#000000"
             opacity="0.22"
           />
+          {/* Crisp silver embossed outer border/stroke */}
+          <path
+            d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="7.2"
+            strokeLinejoin="round"
+          />
           <path
             d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
             fill="url(#red7Grad)"
-            stroke="#B45309"
-            strokeWidth="4.2"
+            stroke="url(#red7SilverBorder)"
+            strokeWidth="4.8"
             strokeLinejoin="round"
           />
           <path
             d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
             fill="none"
-            stroke="#FEF08A"
-            strokeWidth="1.6"
+            stroke="#FFFFFF"
+            strokeWidth="1.1"
             strokeLinejoin="round"
+            opacity="0.82"
           />
-          <path d="M27 17 H71" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+          <path d="M27 17 H71" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
         </svg>
       );
 
     case "BLUE7BAR":
-      // Blue 7 with horizontal BAR logo centered vertically across the middle IN FRONT of the 7
+      // Standalone Single Bar (exact same size/proportions as BAR1) vertically centered BEHIND Blue 7
+      // Blue 7 sits IN FRONT covering the middle of the Bar, with crisp silver embossed border
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Blue 7 with Bar">
           <defs>
@@ -500,76 +546,79 @@ export function SlotSymbolArt({
               <stop offset="78%" stopColor="#1D4ED8" />
               <stop offset="100%" stopColor="#1E3A8A" />
             </linearGradient>
-            <linearGradient id="blue7SilverFrame" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#F8FAFC" />
-              <stop offset="35%" stopColor="#CBD5E1" />
-              <stop offset="68%" stopColor="#64748B" />
-              <stop offset="100%" stopColor="#E2E8F0" />
+            <linearGradient id="blue7SilverBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="28%" stopColor="#E2E8F0" />
+              <stop offset="56%" stopColor="#94A3B8" />
+              <stop offset="82%" stopColor="#CBD5E1" />
+              <stop offset="100%" stopColor="#475569" />
             </linearGradient>
           </defs>
-          {/* Blue 7 behind */}
-          <path
-            d="M25 10 H77 L77 23 L48 74 H30 L58 23 H25 Z"
-            fill="#000000"
-            opacity="0.2"
-            transform="translate(1.5, 2)"
-          />
-          <path
-            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
-            fill="url(#blue7Grad)"
-            stroke="#1E3A8A"
-            strokeWidth="4"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
-            fill="none"
-            stroke="#BFDBFE"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path d="M29 13 H70" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.65" />
 
-          {/* Horizontal BAR logo centered vertically (y=30..54, center=42) IN FRONT of Blue 7 */}
+          {/* Identical standalone Single Bar (x=8, y=28, w=84, h=28; cavity w=76, h=20) BEHIND Blue 7 */}
           <rect
-            x="10"
-            y="30"
-            width="80"
-            height="24"
-            rx="4.5"
-            fill="#000000"
-            stroke="url(#blue7SilverFrame)"
-            strokeWidth="4"
+            x="8"
+            y="28"
+            width="84"
+            height="28"
+            rx="5"
+            fill="url(#blue7SilverBorder)"
+            stroke="#475569"
+            strokeWidth="1.2"
           />
-          <rect
-            x="12"
-            y="32"
-            width="76"
-            height="20"
-            rx="2.5"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="0.9"
-            opacity="0.65"
-          />
+          <rect x="12" y="32" width="76" height="20" rx="2" fill="#000000" />
+          <line x1="11.5" y1="29.3" x2="88.5" y2="29.3" stroke="#FFFFFF" strokeWidth="1" opacity="0.88" />
           <text
             x="50"
             y="42.5"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize="16"
+            textLength="70"
+            lengthAdjust="spacingAndGlyphs"
+            fontSize="21.5"
             fontWeight="900"
-            letterSpacing="3"
             fill="#FFFFFF"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
           >
             BAR
           </text>
+
+          {/* Blue 7 IN FRONT covering the middle of the Bar, with silver embossed border */}
+          <path
+            d="M25 10 H77 L77 23 L48 74 H30 L58 23 H25 Z"
+            fill="#000000"
+            opacity="0.28"
+            transform="translate(1.5, 2)"
+          />
+          <path
+            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="7.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            fill="url(#blue7Grad)"
+            stroke="url(#blue7SilverBorder)"
+            strokeWidth="4.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+            opacity="0.82"
+          />
+          <path d="M29 13 H70" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
         </svg>
       );
 
     case "BAR3":
-      // Solid black bars, bold white BAR lettering, thick silver embossed outer border AND identical-thickness silver dividers
+      // 3 identical Single Bars (cavity 76x20) stacked vertically with consolidated 4px silver dividers
+      // Total height: 4 + 20 + 4 + 20 + 4 + 20 + 4 = 76 (y=4..80)
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Triple Bar">
           <defs>
@@ -581,29 +630,28 @@ export function SlotSymbolArt({
               <stop offset="100%" stopColor="#64748B" />
             </linearGradient>
           </defs>
-          {/* Outer silver embossed block (border & divider thickness = 4.5px everywhere) */}
           <rect
             x="8"
-            y="6"
+            y="4"
             width="84"
-            height="72"
-            rx="6"
+            height="76"
+            rx="5"
             fill="url(#silverBevel3)"
             stroke="#475569"
-            strokeWidth="1.4"
+            strokeWidth="1.2"
           />
-          {/* 3 black bar cavities separated by exact 4.5px silver dividers (4.5 + 18 + 4.5 + 18 + 4.5 + 18 + 4.5 = 72) */}
-          {[10.5, 33, 55.5].map((y) => (
+          {[8, 32, 56].map((y) => (
             <g key={y}>
-              <rect x="12.5" y={y} width="75" height="18" rx="1.8" fill="#000000" />
+              <rect x="12" y={y} width="76" height="20" rx="1.6" fill="#000000" />
               <text
                 x="50"
-                y={y + 9.4}
+                y={y + 10.5}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize="14.5"
+                textLength="70"
+                lengthAdjust="spacingAndGlyphs"
+                fontSize="21.5"
                 fontWeight="900"
-                letterSpacing="3.5"
                 fill="#FFFFFF"
                 fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
               >
@@ -611,15 +659,16 @@ export function SlotSymbolArt({
               </text>
             </g>
           ))}
-          {/* Subtle top specular emboss lines on outer border & dividers */}
-          <line x1="12" y1="7.5" x2="88" y2="7.5" stroke="#FFFFFF" strokeWidth="1" opacity="0.85" />
-          <line x1="12.5" y1="29.6" x2="87.5" y2="29.6" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.75" />
-          <line x1="12.5" y1="52.1" x2="87.5" y2="52.1" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.75" />
+          {/* Emboss specular highlights on outer top & consolidated 4px shared dividers */}
+          <line x1="11.5" y1="5.3" x2="88.5" y2="5.3" stroke="#FFFFFF" strokeWidth="1" opacity="0.88" />
+          <line x1="12" y1="29.3" x2="88" y2="29.3" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.8" />
+          <line x1="12" y1="53.3" x2="88" y2="53.3" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.8" />
         </svg>
       );
 
     case "BAR2":
-      // Solid black bars, bold white BAR lettering, thick silver embossed outer border AND identical-thickness silver divider
+      // 2 identical Single Bars (cavity 76x20) stacked vertically with 1 consolidated 4px silver divider
+      // Total height: 4 + 20 + 4 + 20 + 4 = 52 (y=16..68)
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Double Bar">
           <defs>
@@ -631,28 +680,28 @@ export function SlotSymbolArt({
               <stop offset="100%" stopColor="#64748B" />
             </linearGradient>
           </defs>
-          {/* Outer silver embossed block (border & divider thickness = 4.5px everywhere: 4.5 + 22.5 + 4.5 + 22.5 + 4.5 = 58.5) */}
           <rect
             x="8"
-            y="12.75"
+            y="16"
             width="84"
-            height="58.5"
-            rx="6"
+            height="52"
+            rx="5"
             fill="url(#silverBevel2)"
             stroke="#475569"
-            strokeWidth="1.4"
+            strokeWidth="1.2"
           />
-          {[17.25, 44.25].map((y) => (
+          {[20, 44].map((y) => (
             <g key={y}>
-              <rect x="12.5" y={y} width="75" height="22.5" rx="2" fill="#000000" />
+              <rect x="12" y={y} width="76" height="20" rx="1.6" fill="#000000" />
               <text
                 x="50"
-                y={y + 11.6}
+                y={y + 10.5}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize="17"
+                textLength="70"
+                lengthAdjust="spacingAndGlyphs"
+                fontSize="21.5"
                 fontWeight="900"
-                letterSpacing="3.5"
                 fill="#FFFFFF"
                 fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
               >
@@ -660,13 +709,14 @@ export function SlotSymbolArt({
               </text>
             </g>
           ))}
-          <line x1="12" y1="14.2" x2="88" y2="14.2" stroke="#FFFFFF" strokeWidth="1" opacity="0.85" />
-          <line x1="12.5" y1="40.8" x2="87.5" y2="40.8" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.75" />
+          <line x1="11.5" y1="17.3" x2="88.5" y2="17.3" stroke="#FFFFFF" strokeWidth="1" opacity="0.88" />
+          <line x1="12" y1="41.3" x2="88" y2="41.3" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.8" />
         </svg>
       );
 
     case "BAR1":
-      // Solid black background, bold white BAR lettering, thick silver embossed border (4.5px)
+      // Canonical Single Bar: 4px silver embossed border, 76x20 black cavity, full-interior white BAR lettering
+      // Total height: 4 + 20 + 4 = 28 (y=28..56)
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Single Bar">
           <defs>
@@ -680,24 +730,25 @@ export function SlotSymbolArt({
           </defs>
           <rect
             x="8"
-            y="24"
+            y="28"
             width="84"
-            height="36"
-            rx="6"
+            height="28"
+            rx="5"
             fill="url(#silverBevel1)"
             stroke="#475569"
-            strokeWidth="1.4"
+            strokeWidth="1.2"
           />
-          <rect x="12.5" y="28.5" width="75" height="27" rx="2.5" fill="#000000" />
-          <line x1="12" y1="25.5" x2="88" y2="25.5" stroke="#FFFFFF" strokeWidth="1" opacity="0.85" />
+          <rect x="12" y="32" width="76" height="20" rx="2" fill="#000000" />
+          <line x1="11.5" y1="29.3" x2="88.5" y2="29.3" stroke="#FFFFFF" strokeWidth="1" opacity="0.88" />
           <text
             x="50"
             y="42.5"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize="20.5"
+            textLength="70"
+            lengthAdjust="spacingAndGlyphs"
+            fontSize="21.5"
             fontWeight="900"
-            letterSpacing="4"
             fill="#FFFFFF"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
           >
