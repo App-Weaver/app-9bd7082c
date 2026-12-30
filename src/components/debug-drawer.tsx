@@ -169,8 +169,8 @@ export function DebugDrawer({
               <ForceBtn label="Force 3 Wilds (8 FG)" disabled={disabled} onClick={() => onForce("WILDS_3")} />
               <ForceBtn label="Force 4 Wilds (13 FG)" disabled={disabled} onClick={() => onForce("WILDS_4")} />
               <ForceBtn label="Force 5 Wilds (18 FG)" disabled={disabled} onClick={() => onForce("WILDS_5")} />
-              <ForceBtn label="Force 5 Golden Coins" disabled={disabled} onClick={() => onForce("BALLS_5")} />
-              <ForceBtn label="Force 6 Golden Coins" disabled={disabled} onClick={() => onForce("BALLS_6")} />
+              <ForceBtn label="Force 5 Bonus Spheres" disabled={disabled} onClick={() => onForce("BALLS_5")} />
+              <ForceBtn label="Force 6 Bonus Spheres" disabled={disabled} onClick={() => onForce("BALLS_6")} />
               <ForceBtn
                 label="Force 15-Spot GRAND"
                 disabled={disabled}

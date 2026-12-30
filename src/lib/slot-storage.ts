@@ -46,6 +46,7 @@ export interface SavedGameSnapshot {
   freeGamesLeft: number;
   freeGamesTotalWinCents: number;
   holdSpin: SavedHoldAndSpinState | null;
+  postBonusLocked?: boolean[][] | null;
   stats: SpinStats;
   isDebugSession: boolean;
   muted: boolean;
@@ -88,7 +89,7 @@ const VIP_META_KEY = "moolah_vip_meta_v1";
 const AUTOSAVE_KEY = "moolah_autosave_v1";
 const SAVE_SLOTS_KEY = "moolah_save_slots_v1";
 
-const VALID_DENOMS = new Set<number>([1, 2, 5, 10]);
+const VALID_DENOMS = new Set<number>([1, 5, 10]);
 const VALID_MULTS = new Set<number>([1, 2, 3, 5, 10]);
 
 export function isValidSnapshot(raw: unknown): raw is SavedGameSnapshot {

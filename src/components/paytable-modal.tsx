@@ -2,6 +2,7 @@
 
 import React from "react";
 import {
+  MIXED_7_PAYS,
   MIXED_BAR_PAYS,
   PAYLINES,
   PAYTABLE,
@@ -18,11 +19,9 @@ const ORDERED_SYMBOLS: SymbolId[] = [
   "BAR2",
   "BAR1",
   "WATERMELON",
-  "GRAPES",
   "PLUM",
   "ORANGE",
   "LEMON",
-  "CHERRIES",
 ];
 
 export function PaytableModal({
@@ -52,7 +51,7 @@ export function PaytableModal({
               PAYTABLE &amp; RULES
             </h2>
             <p className="text-xs text-emerald-200/80">
-              30 Fixed Left-to-Right Paylines • 50 Credits Base Bet • Multipliers of Total Bet
+              30 Fixed Left-to-Right Paylines • 50 Credits Base Bet (1¢ / 5¢ / 10¢) • 1× Credits Shown (Scales with Multiplier)
             </p>
           </div>
           <button
@@ -75,12 +74,12 @@ export function PaytableModal({
               </h3>
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/90">
-              <strong>Golden Coins</strong> appear as their own icon on the reels and reveal
-              matching positions on the Top Prize Matrix. Land{" "}
-              <strong>6+ Golden Coins</strong> on 1¢/2¢ or{" "}
-              <strong className="text-amber-300">5+ Golden Coins on 5¢/10¢</strong> to launch the
-              Top Prize Matrix game with dynamic per-space prize reels and 3 respins. Lock all 15
-              spots to win the <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
+              <strong>Bonus Spheres</strong> land on the reels and reveal matching positions on
+              the Top Prize Matrix. Land <strong>6+ Spheres</strong> on 1¢ or{" "}
+              <strong className="text-amber-300">5+ Spheres on 5¢/10¢</strong> to launch the Top
+              Matrix bonus with dynamic per-space reels and 3 respins. Higher multipliers boost
+              jackpot landing odds. Lock all 15 spots to win the{" "}
+              <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
             </p>
           </div>
           <div className="rounded-xl border border-emerald-400/40 bg-emerald-900/40 p-3">
@@ -93,10 +92,11 @@ export function PaytableModal({
               </h3>
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/90">
+              Only <strong>Wild / Free Games</strong> pays for 2-of-a-kind.{" "}
               <strong>3 Wilds = 8</strong>, <strong>4 Wilds = 13</strong>,{" "}
               <strong>5 Wilds = 18</strong> Free Spins. Retrigger during Free Games:{" "}
-              <strong>2W=+5, 3W=+8, 4W=+13, 5W=+18</strong>. Exclusively during Free Games,{" "}
-              <strong className="text-amber-300">every Wild also counts as a Golden Coin</strong>!
+              <strong>2W=+5, 3W=+8, 4W=+13, 5W=+18</strong>. During Free Games,{" "}
+              <strong className="text-amber-300">landing a Wild also triggers a Top Matrix sphere</strong>!
             </p>
           </div>
         </div>
@@ -121,7 +121,7 @@ export function PaytableModal({
                         <div key={cnt} className="flex justify-between">
                           <span className="text-emerald-300/80">{cnt}×</span>
                           <span className="font-semibold text-amber-300">
-                            {pays[cnt]!.toFixed(2)}×
+                            {pays[cnt]}
                           </span>
                         </div>
                       ) : null,
@@ -132,6 +132,23 @@ export function PaytableModal({
             );
           })}
 
+          {/* Mixed 7s card */}
+          <div className="col-span-2 flex items-center justify-between rounded-xl border border-amber-500/25 bg-black/30 px-3 py-2 sm:col-span-3">
+            <div>
+              <div className="text-xs font-bold text-amber-200">
+                MIXED 7s (&ldquo;Any 7&rdquo;)
+              </div>
+              <div className="text-[11px] text-emerald-200/75">
+                Any combo of Red 7, 7 with Bar, and Wilds
+              </div>
+            </div>
+            <div className="flex gap-3 font-mono text-xs text-amber-300">
+              <span>3× {MIXED_7_PAYS[3]}</span>
+              <span>4× {MIXED_7_PAYS[4]}</span>
+              <span>5× {MIXED_7_PAYS[5]}</span>
+            </div>
+          </div>
+
           {/* Mixed Bars card */}
           <div className="col-span-2 flex items-center justify-between rounded-xl border border-amber-500/25 bg-black/30 px-3 py-2 sm:col-span-3">
             <div>
@@ -139,13 +156,13 @@ export function PaytableModal({
                 MIXED BARS (&ldquo;Any Bar&rdquo;)
               </div>
               <div className="text-[11px] text-emerald-200/75">
-                Any combo of 1-Bar, 2-Bar, 3-Bar, Blue 7 w/ Bar, and Wilds
+                Any combo of 1-Bar, 2-Bar, 3-Bar, 7 with Bar, and Wilds
               </div>
             </div>
             <div className="flex gap-3 font-mono text-xs text-amber-300">
-              <span>3× {MIXED_BAR_PAYS[3].toFixed(2)}×</span>
-              <span>4× {MIXED_BAR_PAYS[4].toFixed(2)}×</span>
-              <span>5× {MIXED_BAR_PAYS[5].toFixed(2)}×</span>
+              <span>3× {MIXED_BAR_PAYS[3]}</span>
+              <span>4× {MIXED_BAR_PAYS[4]}</span>
+              <span>5× {MIXED_BAR_PAYS[5]}</span>
             </div>
           </div>
         </div>

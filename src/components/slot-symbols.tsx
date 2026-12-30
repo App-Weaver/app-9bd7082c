@@ -1,135 +1,128 @@
 "use client";
 
 import React from "react";
-import {
-  formatCredits,
-  getMiniCredits,
-  getMinorCredits,
-  type DenomCents,
-  type SymbolId,
-  type TopPrizeCell,
-} from "@/lib/slot-engine";
+import type { SymbolId, TopPrizeCell } from "@/lib/slot-engine";
 
 export function GoldBallPrizeIcon({
   cell,
-  denomCents,
-  majorCents,
   locked = false,
   spinning = false,
 }: {
   cell: TopPrizeCell;
-  denomCents: DenomCents;
-  majorCents: number;
   locked?: boolean;
   spinning?: boolean;
 }) {
   const isJackpot = cell.kind === "MINI" || cell.kind === "MINOR" || cell.kind === "MAJOR";
-  const creditsNum =
-    cell.kind === "MAJOR"
-      ? Math.round(majorCents / denomCents)
-      : cell.kind === "MINOR"
-        ? getMinorCredits()
-        : cell.kind === "MINI"
-          ? getMiniCredits()
-          : cell.credits;
+  // Numeric spheres: raw integer only (no "CR", no commas, e.g., "225", "25000")
+  // Jackpot spheres: tier name only ("MINI", "MINOR", "MAJOR", no amount below)
+  const label = isJackpot ? cell.kind : String(Math.round(cell.credits));
 
-  const creditsText = formatCredits(creditsNum);
-  const rimStroke =
+  // Matching jackpot colors (white for numeric spheres)
+  const textFill =
     cell.kind === "MAJOR"
       ? "#60A5FA"
       : cell.kind === "MINOR"
         ? "#34D399"
         : cell.kind === "MINI"
           ? "#FDE047"
-          : "#FEF08A";
+          : "#FFFFFF";
 
-  const mainFontSize =
-    creditsText.length >= 6 ? 11.5 : creditsText.length >= 5 ? 13 : creditsText.length >= 4 ? 15 : 18;
+  // Horizontal squish (scaleX) keeping font height 100% identical (never shrink fontSize)
+  const len = label.length;
+  const scaleX = isJackpot
+    ? len <= 4
+      ? 0.86
+      : 0.72
+    : len <= 2
+      ? 1.0
+      : len === 3
+        ? 0.92
+        : len === 4
+          ? 0.74
+          : len === 5
+            ? 0.6
+            : 0.5;
 
   return (
     <span
-      className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full sm:h-12 sm:w-12 ${
+      className={`relative inline-flex h-[88%] w-[88%] items-center justify-center rounded-full ${
         locked ? "animate-ball-lock" : ""
       } ${spinning ? "animate-reel-spin" : ""}`}
-      aria-label={isJackpot ? `${cell.kind} ${creditsText} credits` : `${creditsText} credits`}
+      aria-label={label}
     >
-      <svg viewBox="0 0 64 64" className="h-full w-full drop-shadow-[0_2px_5px_rgba(0,0,0,0.75)]">
+      <svg
+        viewBox="0 0 64 64"
+        className="h-full w-full drop-shadow-[0_0_7px_rgba(250,204,21,0.65)]"
+      >
         <defs>
-          <radialGradient id="topGoldBallGrad" cx="32%" cy="26%" r="72%">
-            <stop offset="0%" stopColor="#FFFBEB" />
-            <stop offset="28%" stopColor="#FDE047" />
-            <stop offset="70%" stopColor="#D97706" />
-            <stop offset="100%" stopColor="#78350F" />
+          <radialGradient id="topSphereGlowGrad" cx="38%" cy="24%" r="74%">
+            <stop offset="0%" stopColor="#FFFDE7" />
+            <stop offset="28%" stopColor="#FEF08A" />
+            <stop offset="60%" stopColor="#FACC15" />
+            <stop offset="84%" stopColor="#F97316" />
+            <stop offset="100%" stopColor="#C2410C" />
           </radialGradient>
+          <linearGradient id="topSphereOrangeBottom" x1="0%" y1="45%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#F97316" stopOpacity="0" />
+            <stop offset="65%" stopColor="#F97316" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#EA580C" stopOpacity="0.82" />
+          </linearGradient>
         </defs>
+        {/* Main yellow glowing sphere */}
         <circle
           cx="32"
           cy="32"
           r="29"
-          fill="url(#topGoldBallGrad)"
-          stroke={rimStroke}
-          strokeWidth={isJackpot ? "3.4" : "2.4"}
+          fill="url(#topSphereGlowGrad)"
+          stroke="#FEF08A"
+          strokeWidth="2.2"
         />
+        {/* Warm orange bottom tinge */}
+        <circle cx="32" cy="32" r="28" fill="url(#topSphereOrangeBottom)" />
+        {/* Specular upper glow */}
         <ellipse
           cx="23"
-          cy="18"
-          rx="10"
-          ry="5"
-          transform="rotate(-24 23 18)"
+          cy="17"
+          rx="11"
+          ry="5.5"
+          transform="rotate(-22 23 17)"
           fill="#FFFFFF"
-          opacity="0.55"
+          opacity="0.65"
         />
-        {isJackpot ? (
-          <>
-            <text
-              x="32"
-              y="28"
-              textAnchor="middle"
-              fontSize="11.5"
-              fontWeight="900"
-              fill={cell.kind === "MAJOR" ? "#1E3A8A" : cell.kind === "MINOR" ? "#064E3B" : "#451A03"}
-              fontFamily="ui-sans-serif, system-ui, sans-serif"
-            >
-              {cell.kind}
-            </text>
-            <text
-              x="32"
-              y="43"
-              textAnchor="middle"
-              fontSize={creditsText.length >= 6 ? "9.5" : "11"}
-              fontWeight="900"
-              fill="#451A03"
-              fontFamily="ui-monospace, SFMono-Regular, monospace"
-            >
-              {creditsText}
-            </text>
-          </>
-        ) : (
-          <>
-            <text
-              x="32"
-              y="36"
-              textAnchor="middle"
-              fontSize={mainFontSize}
-              fontWeight="900"
-              fill="#451A03"
-              fontFamily="ui-monospace, SFMono-Regular, monospace"
-            >
-              {creditsText}
-            </text>
-            <text
-              x="32"
-              y="48"
-              textAnchor="middle"
-              fontSize="8.5"
-              fontWeight="900"
-              fill="#78350F"
-              fontFamily="ui-sans-serif, system-ui, sans-serif"
-            >
-              CR
-            </text>
-          </>
-        )}
+        {/* Embossed black-bordered text with horizontal scaleX squish & constant font height */}
+        <g transform={`translate(32, 40) scale(${scaleX}, 1)`}>
+          <text
+            x="0"
+            y="1.5"
+            textAnchor="middle"
+            fontSize="22"
+            fontWeight="900"
+            fill="#000000"
+            stroke="#000000"
+            strokeWidth="5.2"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            opacity="0.65"
+            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+          >
+            {label}
+          </text>
+          <text
+            x="0"
+            y="0"
+            textAnchor="middle"
+            fontSize="22"
+            fontWeight="900"
+            fill={textFill}
+            stroke="#000000"
+            strokeWidth="4.4"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+          >
+            {label}
+          </text>
+        </g>
       </svg>
     </span>
   );
@@ -138,11 +131,9 @@ export function GoldBallPrizeIcon({
 export function GoldBallBadge({
   size = "md",
   locked = false,
-  isWildBonus = false,
 }: {
   size?: "sm" | "md" | "lg";
   locked?: boolean;
-  isWildBonus?: boolean;
 }) {
   const dims =
     size === "sm"
@@ -156,31 +147,38 @@ export function GoldBallBadge({
       className={`relative inline-flex items-center justify-center rounded-full ${dims} ${
         locked ? "animate-ball-lock ring-2 ring-amber-200/90" : ""
       }`}
-      aria-label={isWildBonus ? "Wild Gold Ball" : "Gold Ball"}
+      aria-label="Bonus Sphere"
     >
-      <svg viewBox="0 0 48 48" className="h-full w-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]">
+      <svg
+        viewBox="0 0 48 48"
+        className="h-full w-full drop-shadow-[0_0_5px_rgba(250,204,21,0.75)]"
+      >
         <defs>
-          <radialGradient id="goldBallGrad" cx="32%" cy="28%" r="70%">
-            <stop offset="0%" stopColor="#FFFBEB" />
-            <stop offset="28%" stopColor="#FDE047" />
-            <stop offset="68%" stopColor="#D97706" />
-            <stop offset="100%" stopColor="#78350F" />
+          <radialGradient id="sphereBadgeGrad" cx="38%" cy="24%" r="74%">
+            <stop offset="0%" stopColor="#FFFDE7" />
+            <stop offset="30%" stopColor="#FEF08A" />
+            <stop offset="62%" stopColor="#FACC15" />
+            <stop offset="86%" stopColor="#F97316" />
+            <stop offset="100%" stopColor="#C2410C" />
           </radialGradient>
         </defs>
-        <circle cx="24" cy="24" r="21" fill="url(#goldBallGrad)" stroke="#FEF08A" strokeWidth="2.4" />
-        <ellipse cx="17" cy="15" rx="7" ry="4" transform="rotate(-24 17 15)" fill="#FFFFFF" opacity="0.65" />
-        <circle cx="32" cy="33" r="2.2" fill="#FEF08A" opacity="0.6" />
-        <text
-          x="24"
-          y="29"
-          textAnchor="middle"
-          fontSize={isWildBonus ? "12" : "18"}
-          fontWeight="900"
-          fill="#451A03"
-          fontFamily="ui-sans-serif, system-ui, sans-serif"
-        >
-          {isWildBonus ? "W$" : "$"}
-        </text>
+        <circle
+          cx="24"
+          cy="24"
+          r="21"
+          fill="url(#sphereBadgeGrad)"
+          stroke="#FEF08A"
+          strokeWidth="2.2"
+        />
+        <ellipse
+          cx="17"
+          cy="14"
+          rx="7.5"
+          ry="4"
+          transform="rotate(-22 17 14)"
+          fill="#FFFFFF"
+          opacity="0.68"
+        />
       </svg>
     </span>
   );
@@ -196,7 +194,7 @@ export function SlotSymbolArt({
   switch (symbol) {
     case "WILD":
       return (
-        <svg viewBox="0 0 100 84" className={className} aria-label="WILD">
+        <svg viewBox="0 0 100 84" className={className} aria-label="WILD FREE GAMES">
           <defs>
             <linearGradient id="wildGold" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#FEF08A" />
@@ -208,105 +206,121 @@ export function SlotSymbolArt({
               <stop offset="100%" stopColor="#064E3B" />
             </linearGradient>
           </defs>
-          <polygon
-            points="50,4 94,42 50,80 6,42"
+          <rect
+            x="6"
+            y="5"
+            width="88"
+            height="74"
+            rx="12"
             fill="url(#wildEmerald)"
             stroke="url(#wildGold)"
-            strokeWidth="5"
+            strokeWidth="4.5"
           />
-          <polygon
-            points="50,12 84,42 50,72 16,42"
+          <rect
+            x="11"
+            y="10"
+            width="78"
+            height="64"
+            rx="8"
             fill="none"
             stroke="#FDE68A"
-            strokeWidth="1.5"
-            opacity="0.7"
+            strokeWidth="1.2"
+            opacity="0.65"
           />
+          {/* Stacked text, one word per line: WILD / FREE / GAMES */}
           <text
             x="50"
-            y="49"
+            y="30"
             textAnchor="middle"
-            fontSize="24"
+            fontSize="21"
             fontWeight="900"
             letterSpacing="1"
-            fill="url(#wildGold)"
-            stroke="#291502"
-            strokeWidth="1.2"
+            fill="#FEF08A"
+            stroke="#000000"
+            strokeWidth="3.2"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
           >
             WILD
           </text>
-          <circle cx="50" cy="18" r="2.8" fill="#FEF08A" />
-          <circle cx="50" cy="66" r="2.8" fill="#FEF08A" />
+          <text
+            x="50"
+            y="51"
+            textAnchor="middle"
+            fontSize="18"
+            fontWeight="900"
+            letterSpacing="1"
+            fill="#FFFFFF"
+            stroke="#000000"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+          >
+            FREE
+          </text>
+          <text
+            x="50"
+            y="69"
+            textAnchor="middle"
+            fontSize="17"
+            fontWeight="900"
+            letterSpacing="0.8"
+            fill="#FBBF24"
+            stroke="#000000"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+          >
+            GAMES
+          </text>
         </svg>
       );
 
     case "GOLD_COIN":
       return (
-        <svg viewBox="0 0 100 84" className={className} aria-label="Golden Coin">
+        <svg
+          viewBox="0 0 100 84"
+          className={`${className} drop-shadow-[0_0_8px_rgba(250,204,21,0.7)]`}
+          aria-label="Bonus Sphere"
+        >
           <defs>
-            <radialGradient id="coinFaceGrad" cx="35%" cy="28%" r="72%">
-              <stop offset="0%" stopColor="#FFFBEB" />
-              <stop offset="28%" stopColor="#FDE047" />
-              <stop offset="68%" stopColor="#D97706" />
-              <stop offset="100%" stopColor="#78350F" />
+            <radialGradient id="reelSphereGlowGrad" cx="38%" cy="24%" r="74%">
+              <stop offset="0%" stopColor="#FFFDE7" />
+              <stop offset="28%" stopColor="#FEF08A" />
+              <stop offset="60%" stopColor="#FACC15" />
+              <stop offset="84%" stopColor="#F97316" />
+              <stop offset="100%" stopColor="#C2410C" />
             </radialGradient>
-            <linearGradient id="coinRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FEF08A" />
-              <stop offset="50%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#92400E" />
+            <linearGradient id="reelSphereOrangeBottom" x1="0%" y1="45%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#F97316" stopOpacity="0" />
+              <stop offset="65%" stopColor="#F97316" stopOpacity="0.52" />
+              <stop offset="100%" stopColor="#EA580C" stopOpacity="0.85" />
             </linearGradient>
           </defs>
-          {/* Outer milled gold coin rim */}
+          {/* Yellow glowing sphere with warm orange bottom tinge */}
           <circle
             cx="50"
             cy="42"
             r="34"
-            fill="url(#coinRimGrad)"
+            fill="url(#reelSphereGlowGrad)"
             stroke="#FEF08A"
-            strokeWidth="3"
+            strokeWidth="2.8"
           />
-          {/* Inner embossed face */}
-          <circle
-            cx="50"
-            cy="42"
-            r="27"
-            fill="url(#coinFaceGrad)"
-            stroke="#92400E"
-            strokeWidth="2"
-          />
-          <circle
-            cx="50"
-            cy="42"
-            r="23"
-            fill="none"
-            stroke="#FEF9C3"
-            strokeWidth="1.2"
-            strokeDasharray="3 2.5"
-            opacity="0.75"
-          />
+          <circle cx="50" cy="42" r="33" fill="url(#reelSphereOrangeBottom)" />
           {/* Specular gloss highlight */}
           <ellipse
             cx="39"
-            cy="28"
-            rx="11"
-            ry="5.5"
-            transform="rotate(-24 39 28)"
+            cy="25"
+            rx="13"
+            ry="6.5"
+            transform="rotate(-22 39 25)"
             fill="#FFFFFF"
-            opacity="0.55"
+            opacity="0.68"
           />
-          {/* Embossed Dollar Emblem */}
-          <text
-            x="50"
-            y="53"
-            textAnchor="middle"
-            fontSize="32"
-            fontWeight="900"
-            fill="#451A03"
-            stroke="#FEF08A"
-            strokeWidth="0.9"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
-          >
-            $
-          </text>
+          <circle cx="62" cy="56" r="4" fill="#FDBA74" opacity="0.35" />
         </svg>
       );
 
@@ -489,28 +503,6 @@ export function SlotSymbolArt({
         </svg>
       );
 
-    case "GRAPES":
-      return (
-        <svg viewBox="0 0 100 84" className={className} aria-label="Grapes">
-          <path d="M50 10 Q56 18 50 24" stroke="#65A30D" strokeWidth="4" fill="none" strokeLinecap="round" />
-          <ellipse cx="60" cy="17" rx="10" ry="5" transform="rotate(-22 60 17)" fill="#22C55E" />
-          {[
-            [36, 30],
-            [50, 29],
-            [64, 30],
-            [42, 43],
-            [58, 43],
-            [50, 56],
-            [50, 68],
-          ].map(([cx, cy], idx) => (
-            <g key={idx}>
-              <circle cx={cx} cy={cy} r="10.5" fill="#7E22CE" stroke="#D8B4FE" strokeWidth="1.5" />
-              <circle cx={cx - 3} cy={cy - 3} r="2.8" fill="#F3E8FF" opacity="0.65" />
-            </g>
-          ))}
-        </svg>
-      );
-
     case "PLUM":
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Plum">
@@ -547,19 +539,6 @@ export function SlotSymbolArt({
           <circle cx="20" cy="48" r="5" fill="#EAB308" />
           <circle cx="83" cy="44" r="5" fill="#EAB308" />
           <ellipse cx="46" cy="36" rx="12" ry="5" transform="rotate(-12 46 36)" fill="#FFFFFF" opacity="0.55" />
-        </svg>
-      );
-
-    case "CHERRIES":
-      return (
-        <svg viewBox="0 0 100 84" className={className} aria-label="Cherries">
-          <path d="M36 46 Q46 22 56 14" stroke="#65A30D" strokeWidth="3.6" fill="none" strokeLinecap="round" />
-          <path d="M64 52 Q62 28 56 14" stroke="#65A30D" strokeWidth="3.6" fill="none" strokeLinecap="round" />
-          <ellipse cx="67" cy="18" rx="10" ry="5" transform="rotate(18 67 18)" fill="#22C55E" />
-          <circle cx="35" cy="54" r="16" fill="#DC2626" stroke="#FCA5A5" strokeWidth="2.2" />
-          <circle cx="64" cy="58" r="16" fill="#B91C1C" stroke="#FCA5A5" strokeWidth="2.2" />
-          <ellipse cx="29" cy="48" rx="4" ry="6" transform="rotate(-20 29 48)" fill="#FFFFFF" opacity="0.55" />
-          <ellipse cx="58" cy="52" rx="4" ry="6" transform="rotate(-20 58 52)" fill="#FFFFFF" opacity="0.55" />
         </svg>
       );
   }
