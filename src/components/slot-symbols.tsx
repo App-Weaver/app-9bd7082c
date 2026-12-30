@@ -127,6 +127,13 @@ export function GoldBallPrizeIcon({
             <stop offset="44%" stopColor="#D1FAE5" />
             <stop offset="100%" stopColor="#22C55E" />
           </linearGradient>
+          {/* Maroon Metallic 3D Embossed Border Gradient for Numeric Credit Values */}
+          <linearGradient id="maroonMetallicBorder" gradientUnits="userSpaceOnUse" x1="0" y1="-20" x2="0" y2="20">
+            <stop offset="0%" stopColor="#9B1433" />
+            <stop offset="35%" stopColor="#801028" />
+            <stop offset="72%" stopColor="#5A0A1E" />
+            <stop offset="100%" stopColor="#3B0512" />
+          </linearGradient>
         </defs>
 
         {/* Sphere behind text with tiny margin to all 4 cell edges */}
@@ -153,43 +160,123 @@ export function GoldBallPrizeIcon({
         />
 
         {/* Centered text at 60% of cell height (fontSize=38.5 in 64x64) with scaleX squish */}
-        <g transform={`translate(32, 33) scale(${scaleX}, 1)`}>
-          {/* Embossed black border backing */}
-          <text
-            x="0"
-            y="2.4"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="38.5"
-            fontWeight="900"
-            fill="#000000"
-            stroke="#000000"
-            strokeWidth="7.2"
-            strokeLinejoin="round"
-            paintOrder="stroke"
-            opacity="0.78"
-            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-          >
-            {label}
-          </text>
-          {/* Main embossed text with black border */}
-          <text
-            x="0"
-            y="0"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="38.5"
-            fontWeight="900"
-            fill={textFill}
-            stroke="#000000"
-            strokeWidth="5.8"
-            strokeLinejoin="round"
-            paintOrder="stroke"
-            fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-          >
-            {label}
-          </text>
-        </g>
+        {isJackpot ? (
+          /* Jackpot Labels (MINI, MINOR, MAJOR): raised 3D bevel + crisp solid black outer stroke (#000000) */
+          <g transform={`translate(32, 33) scale(${scaleX}, 1)`}>
+            {/* Deep 3D extrusion bevel */}
+            <text
+              x="0"
+              y="2.8"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill="#000000"
+              stroke="#000000"
+              strokeWidth="7.8"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+            {/* Mid raised 3D bevel */}
+            <text
+              x="0"
+              y="1.4"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill="#1E293B"
+              stroke="#000000"
+              strokeWidth="6.6"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+            {/* Front white-to-tier-color gradient face + crisp solid black outer stroke */}
+            <text
+              x="0"
+              y="0"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill={textFill}
+              stroke="#000000"
+              strokeWidth="5.4"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+          </g>
+        ) : (
+          /* Numeric Credit Values: maroon metallic 3D embossed border (#5A0A1E / #801028) around solid white letters */
+          <g transform={`translate(32, 33) scale(${scaleX}, 1)`}>
+            {/* Deep maroon 3D extrusion layer */}
+            <text
+              x="0"
+              y="2.9"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill="#3B0512"
+              stroke="#3B0512"
+              strokeWidth="8.2"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+            {/* Mid maroon bevel extrusion layer */}
+            <text
+              x="0"
+              y="1.5"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill="#5A0A1E"
+              stroke="#5A0A1E"
+              strokeWidth="6.9"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+            {/* Solid white front face + maroon metallic embossed outer stroke */}
+            <text
+              x="0"
+              y="0"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="38.5"
+              fontWeight="900"
+              fill="#FFFFFF"
+              stroke="url(#maroonMetallicBorder)"
+              strokeWidth="5.6"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
+            >
+              {label}
+            </text>
+          </g>
+        )}
       </svg>
     </span>
   );
@@ -434,56 +521,50 @@ export function SlotSymbolArt({
       );
 
     case "GOLD_COIN":
-      // Stacked Bonus Spheres in vertical groups of 3, each lower sphere slightly overlapping the one above
+      // Single full-row Bonus Sphere (3 consecutive entries on reel strips form a 3-row stack)
       return (
         <svg
           viewBox="0 0 100 84"
-          className={`${className} drop-shadow-[0_2px_4px_rgba(180,83,9,0.45)]`}
-          aria-label="Bonus Spheres"
+          className={`${className} drop-shadow-[0_2px_4px_rgba(180,83,9,0.42)]`}
+          aria-label="Bonus Sphere"
         >
           <defs>
-            <radialGradient id="stackSphereGrad" cx="38%" cy="24%" r="74%">
+            <radialGradient id="reelSingleSphereGrad" cx="38%" cy="24%" r="74%">
               <stop offset="0%" stopColor="#FFFDE7" />
               <stop offset="28%" stopColor="#FEF08A" />
               <stop offset="60%" stopColor="#FACC15" />
               <stop offset="84%" stopColor="#F97316" />
               <stop offset="100%" stopColor="#C2410C" />
             </radialGradient>
-            <linearGradient id="stackSphereOrange" x1="0%" y1="45%" x2="0%" y2="100%">
+            <linearGradient id="reelSingleSphereOrange" x1="0%" y1="45%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#F97316" stopOpacity="0" />
               <stop offset="65%" stopColor="#F97316" stopOpacity="0.52" />
               <stop offset="100%" stopColor="#EA580C" stopOpacity="0.85" />
             </linearGradient>
           </defs>
-          {[20, 42, 64].map((cy, idx) => (
-            <g key={cy}>
-              {idx > 0 && (
-                <ellipse cx="50" cy={cy - 13} rx="13" ry="4" fill="#7C2D12" opacity="0.32" />
-              )}
-              <circle
-                cx="50"
-                cy={cy}
-                r="17"
-                fill="url(#stackSphereGrad)"
-                stroke="#FEF08A"
-                strokeWidth="1.8"
-              />
-              <circle cx="50" cy={cy} r="16.2" fill="url(#stackSphereOrange)" />
-              <ellipse
-                cx="44.5"
-                cy={cy - 7.5}
-                rx="6.2"
-                ry="3"
-                transform={`rotate(-22 44.5 ${cy - 7.5})`}
-                fill="#FFFFFF"
-                opacity="0.68"
-              />
-            </g>
-          ))}
+          <circle
+            cx="50"
+            cy="42"
+            r="39"
+            fill="url(#reelSingleSphereGrad)"
+            stroke="#FEF08A"
+            strokeWidth="2.2"
+          />
+          <circle cx="50" cy="42" r="37.8" fill="url(#reelSingleSphereOrange)" />
+          <ellipse
+            cx="37.5"
+            cy="24.5"
+            rx="14.5"
+            ry="7"
+            transform="rotate(-22 37.5 24.5)"
+            fill="#FFFFFF"
+            opacity="0.68"
+          />
         </svg>
       );
 
     case "RED7":
+      // Widened/fattened Red 7 interior body + 55% slimmer silver embossed outer border
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Red 7">
           <defs>
@@ -503,40 +584,39 @@ export function SlotSymbolArt({
           </defs>
           {/* Subtle drop shadow behind */}
           <path
-            d="M23 15 H79 L79 28 L48 75 H30 L60 28 H23 Z"
+            d="M17 12 H86 L86 29 L55 78 H29 L59 29 H17 Z"
             fill="#000000"
             opacity="0.22"
           />
-          {/* Crisp silver embossed outer border/stroke */}
+          {/* Slim silver embossed outer border (~55% thinner) around fattened Red 7 body */}
           <path
-            d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
+            d="M15 9 H85 L85 26 L53 76 H27 L58 26 H15 Z"
             fill="none"
             stroke="#334155"
-            strokeWidth="7.2"
+            strokeWidth="3.2"
             strokeLinejoin="round"
           />
           <path
-            d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
+            d="M15 9 H85 L85 26 L53 76 H27 L58 26 H15 Z"
             fill="url(#red7Grad)"
             stroke="url(#red7SilverBorder)"
-            strokeWidth="4.8"
+            strokeWidth="2.1"
             strokeLinejoin="round"
           />
           <path
-            d="M22 12 H78 L78 25 L47 72 H29 L59 25 H22 Z"
+            d="M15 9 H85 L85 26 L53 76 H27 L58 26 H15 Z"
             fill="none"
             stroke="#FFFFFF"
-            strokeWidth="1.1"
+            strokeWidth="0.6"
             strokeLinejoin="round"
             opacity="0.82"
           />
-          <path d="M27 17 H71" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
+          <path d="M21 15 H78" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.72" />
         </svg>
       );
 
     case "BLUE7BAR":
-      // Standalone Single Bar (exact same size/proportions as BAR1) vertically centered BEHIND Blue 7
-      // Blue 7 sits IN FRONT covering the middle of the Bar, with crisp silver embossed border
+      // Standalone Single Bar (thick silver border unchanged) centered BEHIND fattened Blue 7 with 55% slimmer silver border
       return (
         <svg viewBox="0 0 100 84" className={className} aria-label="Blue 7 with Bar">
           <defs>
@@ -555,7 +635,7 @@ export function SlotSymbolArt({
             </linearGradient>
           </defs>
 
-          {/* Identical standalone Single Bar (x=8, y=28, w=84, h=28; cavity w=76, h=20) BEHIND Blue 7 */}
+          {/* Identical standalone Single Bar (thick 4px silver border unchanged) BEHIND Blue 7 */}
           <rect
             x="8"
             y="28"
@@ -583,36 +663,35 @@ export function SlotSymbolArt({
             BAR
           </text>
 
-          {/* Blue 7 IN FRONT covering the middle of the Bar, with silver embossed border */}
+          {/* Fattened Blue 7 IN FRONT covering middle of Bar, with 55% slimmer silver embossed border */}
           <path
-            d="M25 10 H77 L77 23 L48 74 H30 L58 23 H25 Z"
+            d="M18 10 H85 L85 27 L54 78 H28 L58 27 H18 Z"
             fill="#000000"
             opacity="0.28"
-            transform="translate(1.5, 2)"
           />
           <path
-            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            d="M16 7 H84 L84 24 L52 76 H26 L57 24 H16 Z"
             fill="none"
             stroke="#334155"
-            strokeWidth="7.2"
+            strokeWidth="3.2"
             strokeLinejoin="round"
           />
           <path
-            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            d="M16 7 H84 L84 24 L52 76 H26 L57 24 H16 Z"
             fill="url(#blue7Grad)"
             stroke="url(#blue7SilverBorder)"
-            strokeWidth="4.8"
+            strokeWidth="2.1"
             strokeLinejoin="round"
           />
           <path
-            d="M24 8 H76 L76 21 L47 72 H29 L57 21 H24 Z"
+            d="M16 7 H84 L84 24 L52 76 H26 L57 24 H16 Z"
             fill="none"
             stroke="#FFFFFF"
-            strokeWidth="1.1"
+            strokeWidth="0.6"
             strokeLinejoin="round"
             opacity="0.82"
           />
-          <path d="M29 13 H70" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
+          <path d="M22 13 H77" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.7" />
         </svg>
       );
 

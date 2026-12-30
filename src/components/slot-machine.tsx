@@ -59,11 +59,11 @@ type ReelMotion = "idle" | "windup" | "scrolling" | "settling";
 
 // 6-symbol visual strips per reel (doubled to 12 during scroll for seamless -50% -> 0% downward loop)
 const SCROLL_STRIP_PER_COL: SymbolId[][] = [
-  ["RED7", "BAR3", "WATERMELON", "WILD", "PLUM", "GOLD_COIN"],
-  ["BLUE7BAR", "ORANGE", "BAR2", "GOLD_COIN", "LEMON", "RED7"],
-  ["BAR1", "WILD", "PLUM", "RED7", "WATERMELON", "BAR3"],
-  ["GOLD_COIN", "LEMON", "BLUE7BAR", "BAR2", "ORANGE", "WILD"],
-  ["WATERMELON", "BAR3", "GOLD_COIN", "RED7", "BAR1", "PLUM"],
+  ["RED7", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR3", "WATERMELON"],
+  ["BLUE7BAR", "ORANGE", "BAR2", "WILD", "LEMON", "RED7"],
+  ["BAR1", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "WILD", "PLUM"],
+  ["LEMON", "BLUE7BAR", "BAR2", "ORANGE", "WILD", "RED7"],
+  ["WATERMELON", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR3", "PLUM"],
 ];
 
 // Raised 3D gold ridge gradients (rounded-peak inverted-V cross-section: bright center peak sloping down both sides)
@@ -1410,19 +1410,25 @@ export function SlotMachine() {
                     key={`top-${col}-${row}`}
                     className="relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-none bg-black text-center"
                   >
-                    {/* Crisp sharp inner border when locked in (zero shadows inside black cell) */}
+                    {/* Rounded yellow inner border inset inside sharp 90° edges, fading softly toward black center behind sphere */}
                     {isLocked && (
                       <div
-                        className="pointer-events-none absolute inset-0 z-10 rounded-none border-2 border-amber-300/90"
+                        className="pointer-events-none absolute inset-[2px] z-0 rounded-md border-[2px] border-[#fde047]"
+                        style={{
+                          background:
+                            "radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 42%, rgba(250,204,21,0.22) 78%, rgba(253,224,71,0.52) 100%)",
+                        }}
                         aria-hidden="true"
                       />
                     )}
                     {isRevealed ? (
-                      <GoldBallPrizeIcon
-                        cell={cell}
-                        locked={isLocked}
-                        spinning={isSpinningBonusReel}
-                      />
+                      <div className="relative z-10 flex h-full w-full items-center justify-center">
+                        <GoldBallPrizeIcon
+                          cell={cell}
+                          locked={isLocked}
+                          spinning={isSpinningBonusReel}
+                        />
+                      </div>
                     ) : (
                       <span
                         className="font-mono text-[10px] font-bold tracking-widest text-amber-200/35 select-none"
@@ -1494,16 +1500,26 @@ export function SlotMachine() {
                           }`}
                           style={{ filter: "url(#reelVerticalBlur)" }}
                         >
-                          {[...baseStrip, ...baseStrip].map((sym, idx) => (
-                            <div
-                              key={`scroll-${col}-${idx}`}
-                              className="flex h-[66px] shrink-0 items-center justify-center sm:h-[80px]"
-                            >
-                              <div className="h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]">
-                                <SlotSymbolArt symbol={sym} />
+                          {[...baseStrip, ...baseStrip].map((sym, idx) => {
+                            const isSphere = sym === "GOLD_COIN";
+                            return (
+                              <div
+                                key={`scroll-${col}-${idx}`}
+                                className="relative flex h-[66px] shrink-0 items-center justify-center overflow-visible sm:h-[80px]"
+                                style={{ zIndex: 20 - idx }}
+                              >
+                                <div
+                                  className={
+                                    isSphere
+                                      ? "h-[112%] w-[74px] sm:w-[90px]"
+                                      : "h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]"
+                                  }
+                                >
+                                  <SlotSymbolArt symbol={sym} />
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         /* Landed 3-row strip: windup (~60ms up), mechanical overshoot + spring-back settle, or idle */
@@ -1518,19 +1534,27 @@ export function SlotMachine() {
                         >
                           {[0, 1, 2].map((row) => {
                             const cell = grid[col][row];
+                            const isSphere = cell.symbol === "GOLD_COIN";
                             const isWinCell =
                               !holdSpin && phase === "IDLE" && winningCoordSet.has(`${col}-${row}`);
 
                             return (
                               <div
                                 key={`cell-${col}-${row}`}
-                                className={`relative flex h-[66px] shrink-0 items-center justify-center overflow-hidden transition-colors sm:h-[80px] ${
+                                className={`relative flex h-[66px] shrink-0 items-center justify-center overflow-visible transition-colors sm:h-[80px] ${
                                   isWinCell
-                                    ? "z-[5] bg-amber-300/25 ring-2 ring-amber-400/90 ring-inset"
+                                    ? "bg-amber-300/25 ring-2 ring-amber-400/90 ring-inset"
                                     : ""
                                 }`}
+                                style={{ zIndex: isWinCell ? 8 - row : 5 - row }}
                               >
-                                <div className="h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]">
+                                <div
+                                  className={
+                                    isSphere
+                                      ? "h-[112%] w-[74px] sm:w-[90px]"
+                                      : "h-[56px] w-[66px] sm:h-[68px] sm:w-[80px]"
+                                  }
+                                >
                                   <SlotSymbolArt symbol={cell.symbol} />
                                 </div>
                               </div>
