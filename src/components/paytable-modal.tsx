@@ -51,7 +51,7 @@ export function PaytableModal({
               PAYTABLE &amp; RULES
             </h2>
             <p className="text-xs text-emerald-200/80">
-              30 Fixed Left-to-Right Paylines • 50 Credits Base Bet (1¢ / 5¢ / 10¢) • 1× Credits Shown (Scales with Multiplier)
+              30 Fixed Left-to-Right Paylines • 50 Credits Base Bet (1¢ / 2¢ / 5¢ / 10¢) • 1× Credits Shown (Scales with Multiplier)
             </p>
           </div>
           <button
@@ -75,10 +75,11 @@ export function PaytableModal({
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/90">
               <strong>Bonus Spheres</strong> land on the reels and reveal matching positions on
-              the Top Prize Matrix. Land <strong>6+ Spheres</strong> on 1¢ or{" "}
+              the Top Prize Matrix. Land <strong>6+ Spheres on 1¢/2¢</strong> or{" "}
               <strong className="text-amber-300">5+ Spheres on 5¢/10¢</strong> to launch the Top
-              Matrix bonus with dynamic per-space reels and 3 respins. Higher multipliers boost
-              jackpot landing odds. Lock all 15 spots to win the{" "}
+              Matrix bonus with fixed denomination credit pools (up to 5,000 cr on 1¢/2¢; capped at
+              1,000 cr on 5¢/10¢) and 3 respins. Higher multipliers scale jackpot landing odds
+              linearly while keeping jackpot amounts fixed. Lock all 15 spots to win the{" "}
               <strong className="text-amber-300">GRAND PROGRESSIVE</strong>!
             </p>
           </div>

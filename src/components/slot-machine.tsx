@@ -679,7 +679,13 @@ export function SlotMachine() {
     slotAudio.playSpinStart();
 
     schedule(() => {
-      const step = runHoldAndSpinStep(holdSpin.locked, topMatrix, holdSpin.prizeReels);
+      const step = runHoldAndSpinStep(
+        holdSpin.locked,
+        topMatrix,
+        holdSpin.prizeReels,
+        betMult,
+        denomCents,
+      );
       const activeMatrix = step.nextTopMatrix ?? topMatrix;
       if (step.nextTopMatrix) {
         setTopMatrix(step.nextTopMatrix);
@@ -766,6 +772,7 @@ export function SlotMachine() {
     }, 460);
   }, [
     balanceCents,
+    betMult,
     denomCents,
     displayMode,
     holdSpin,
@@ -1484,7 +1491,7 @@ export function SlotMachine() {
               <span className="w-11 shrink-0 text-[10px] font-bold tracking-wider text-emerald-300/80 uppercase">
                 Denom
               </span>
-              <div className="grid flex-1 grid-cols-3 gap-1">
+              <div className="grid flex-1 grid-cols-4 gap-1">
                 {DENOMINATIONS.map((d) => (
                   <button
                     key={d}
