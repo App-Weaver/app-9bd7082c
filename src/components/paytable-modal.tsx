@@ -76,10 +76,13 @@ export function PaytableModal({
             <p className="text-xs leading-relaxed text-emerald-100/90">
               <strong>Bonus Spheres</strong> land on the reels and reveal matching positions on
               the Top Prize Matrix. Land <strong>6+ Spheres on 1¢/2¢</strong> or{" "}
-              <strong className="text-amber-300">5+ Spheres on 5¢/10¢</strong> to launch the Top
-              Matrix bonus with fixed denomination credit pools (up to 5000 on 1¢/2¢; capped at
-              1000 on 5¢/10¢) and 3 respins. Higher multipliers scale jackpot landing odds
-              linearly while keeping jackpot amounts fixed. Lock all 15 spots to win the{" "}
+              <strong className="text-amber-300">5+ Spheres on 5¢/10¢</strong> to launch the
+              15-reel Top Matrix bonus (3 respins). Each unlocked square spins its own vertical
+              reel of Bonus Spheres and blank stops. Credit spheres scale with bet multiple{" "}
+              <strong>1×–100× on 1¢/2¢</strong> (50 cr floor at 1×) and{" "}
+              <strong>0.5×–100× on 5¢/10¢</strong> (25 cr–50,000 cr), with at most{" "}
+              <strong>one 50×, one 100×, one MINI (1,000 cr), one MINOR (5,000 cr), and one MAJOR ($500.00+ progressive)</strong>{" "}
+              across all 15 reels. Lock all 15 spots to win the{" "}
               <strong className="text-red-300">GRAND PROGRESSIVE ($10,000.00+)</strong>!
             </p>
           </div>
@@ -94,10 +97,11 @@ export function PaytableModal({
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/90">
               Only <strong>Wild / Free Games</strong> pays for 2-of-a-kind.{" "}
-              <strong>3 Wilds = 8</strong>, <strong>4 Wilds = 13</strong>,{" "}
-              <strong>5 Wilds = 18</strong> Free Spins. Retrigger during Free Games:{" "}
-              <strong>2W=+5, 3W=+8, 4W=+13, 5W=+18</strong>. During Free Games,{" "}
-              <strong className="text-amber-300">landing a Wild also triggers a Top Matrix sphere</strong>!
+              <strong>3 Wilds = 8</strong>, <strong>4 Wilds = 18</strong>,{" "}
+              <strong>5 Wilds = 38</strong> Free Spins. Retrigger during Free Games:{" "}
+              <strong>2W=+5, 3W=+8, 4W=+18, 5W=+38</strong>. During Free Games,{" "}
+              <strong className="text-amber-300">landing a Wild also triggers a Top Matrix sphere</strong>,
+              and all wins accumulate in the Win meter until Free Games finish!
             </p>
           </div>
         </div>

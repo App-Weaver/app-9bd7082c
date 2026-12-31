@@ -148,7 +148,7 @@ export function DebugDrawer({
                 onClick={onSimulate1000}
                 className="min-h-[44px] flex-1 rounded-xl border border-amber-400/50 bg-amber-500/20 px-3 py-2 font-bold text-amber-200 transition hover:bg-amber-500/30 active:scale-95 disabled:opacity-45"
               >
-                Simulate 1,000 Spins (~94% RTP)
+                Simulate 1,000 Spins (Active RTP)
               </button>
               <button
                 type="button"

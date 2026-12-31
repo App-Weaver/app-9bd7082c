@@ -170,7 +170,6 @@ export function SlotMachine() {
   );
   const [shakeActive, setShakeActive] = useState(false);
   const [particles, setParticles] = useState<Particle[]>([]);
-  const [prizeReelTick, setPrizeReelTick] = useState(0);
 
   // Bonus states
   const [freeGamesLeft, setFreeGamesLeft] = useState<number>(0);
@@ -982,15 +981,6 @@ export function SlotMachine() {
     updateVipMeta,
   ]);
 
-  // Cycle per-space dynamic prize reels smoothly during Hold & Spin respins
-  useEffect(() => {
-    if (phase !== "HOLD_SPINNING") return;
-    const id = setInterval(() => {
-      setPrizeReelTick((t) => t + 1);
-    }, 65);
-    return () => clearInterval(id);
-  }, [phase]);
-
   // Auto-spin & automatic bonus flow
   useEffect(() => {
     if (celebrationOverlay) return;
@@ -1528,22 +1518,19 @@ export function SlotMachine() {
                 // Show prize value when matched by a Bonus Sphere (or locked/spinning in bonus, or post-bonus)
                 const isRevealed = isLocked || isSpinningBonusReel || matchesBottomCoin;
 
-                // During Hold & Spin respin, each unlocked space spins through its own dynamic prize reel
+                // During Hold & Spin respin, each unlocked cell scrolls its own 12-stop virtual mini-reel downward (Bonus Spheres + blank black stops)
                 const spaceReel = holdSpin?.prizeReels?.[col]?.[row];
-                const cell: TopPrizeCell =
-                  isSpinningBonusReel && spaceReel && spaceReel.length > 0
-                    ? spaceReel[(prizeReelTick + col * 3 + row * 2) % spaceReel.length]
-                    : topMatrix[col][row];
+                const cell = topMatrix[col][row];
 
                 return (
                   <div
                     key={`top-${col}-${row}`}
                     className="relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-none bg-black text-center"
                   >
-                    {/* Rounded yellow inner border inset inside sharp 90° edges, fading softly toward black center behind sphere */}
+                    {/* Flush yellow inner border (inset-0, zero black gap outside), rounded inner corners, soft inner fade */}
                     {isLocked && (
                       <div
-                        className="pointer-events-none absolute inset-[2px] z-0 rounded-md border-[2px] border-[#fde047]"
+                        className="pointer-events-none absolute inset-0 z-0 rounded-md border-[2px] border-[#fde047]"
                         style={{
                           background:
                             "radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 42%, rgba(250,204,21,0.22) 78%, rgba(253,224,71,0.52) 100%)",
@@ -1551,20 +1538,33 @@ export function SlotMachine() {
                         aria-hidden="true"
                       />
                     )}
-                    {isRevealed ? (
+                    {isSpinningBonusReel && spaceReel && spaceReel.length > 0 ? (
+                      <div
+                        className="animate-reel-strip-fast absolute inset-x-0 top-0 z-10 flex flex-col"
+                        style={{
+                          height: `${spaceReel.length * 2 * 100}%`,
+                          animationDelay: `-${((col * 3 + row) * 37) % 240}ms`,
+                        }}
+                      >
+                        {[...spaceReel, ...spaceReel].map((stopCell, stopIdx) => (
+                          <div
+                            key={stopIdx}
+                            className="flex w-full flex-1 items-center justify-center bg-black"
+                          >
+                            {stopCell ? <GoldBallPrizeIcon cell={stopCell} /> : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : isRevealed ? (
                       <div className="relative z-10 flex h-full w-full items-center justify-center">
-                        <GoldBallPrizeIcon
-                          cell={cell}
-                          locked={isLocked}
-                          spinning={isSpinningBonusReel}
-                        />
+                        <GoldBallPrizeIcon cell={cell} locked={isLocked} />
                       </div>
                     ) : (
                       <span
                         className="font-mono text-[10px] font-bold tracking-widest text-amber-200/35 select-none"
                         aria-hidden="true"
                       >
-                        {holdSpin ? "REEL" : "•"}
+                        {holdSpin ? "" : "•"}
                       </span>
                     )}
                   </div>
@@ -1832,7 +1832,7 @@ export function SlotMachine() {
                       slotAudio.playClick();
                       setDenomCents(d);
                     }}
-                    className={`min-h-[44px] rounded-xl border font-mono text-xs font-black transition active:scale-95 disabled:opacity-45 ${
+                    className={`flex h-[44px] min-h-[44px] items-center justify-center rounded-xl border font-mono text-[26px] leading-none font-black tracking-tighter whitespace-nowrap transition active:scale-95 disabled:opacity-45 sm:text-[28px] ${
                       denomCents === d
                         ? "border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
                         : "border-emerald-700/70 bg-emerald-950/80 text-emerald-100 hover:border-amber-400/60"
@@ -1860,7 +1860,7 @@ export function SlotMachine() {
                       // Lock landed icons on screen: do NOT regenerate topMatrix on bet/multiplier change
                       setBetMult(m);
                     }}
-                    className={`flex min-h-[44px] items-center justify-center rounded-xl border font-mono text-xs font-black transition active:scale-95 disabled:opacity-45 ${
+                    className={`flex h-[44px] min-h-[44px] items-center justify-center rounded-xl border font-mono text-[24px] leading-none font-black tracking-tighter whitespace-nowrap transition active:scale-95 disabled:opacity-45 sm:text-[26px] ${
                       betMult === m
                         ? "border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
                         : "border-emerald-700/70 bg-emerald-950/80 text-emerald-100 hover:border-amber-400/60"

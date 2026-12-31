@@ -219,45 +219,27 @@ export function GoldBallPrizeIcon({
             </text>
           </g>
         ) : (
-          /* Numeric Credit Values: maroon metallic 3D embossed border (#5A0A1E / #801028) around solid white letters */
-          <g transform={`translate(32, 33) scale(${scaleX}, 1)`}>
-            {/* Deep maroon 3D extrusion layer */}
+          /* Numeric Credit Values: bold white digits with solid maroon outer character stroke (#6E0D25 / #801028), zero text-shadow/drop-shadow, 60% cell height, scaleX compression on 5-digit values */
+          <g transform={`translate(32, 32) scale(${scaleX}, 1)`}>
+            {/* Solid maroon outer character border (like the 7s' silver border) */}
             <text
               x="0"
-              y="2.9"
+              y="0"
               textAnchor="middle"
               dominantBaseline="central"
               fontSize="38.5"
               fontWeight="900"
-              fill="#3B0512"
-              stroke="#3B0512"
-              strokeWidth="8.2"
+              fill="#6E0D25"
+              stroke="#6E0D25"
+              strokeWidth="6.4"
               strokeLinejoin="round"
               paintOrder="stroke"
-              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              style={{ textShadow: "none", filter: "none", WebkitTextStroke: "0px transparent" }}
               fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
             >
               {label}
             </text>
-            {/* Mid maroon bevel extrusion layer */}
-            <text
-              x="0"
-              y="1.5"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize="38.5"
-              fontWeight="900"
-              fill="#5A0A1E"
-              stroke="#5A0A1E"
-              strokeWidth="6.9"
-              strokeLinejoin="round"
-              paintOrder="stroke"
-              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
-              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-            >
-              {label}
-            </text>
-            {/* Solid white front face + maroon metallic embossed outer stroke */}
+            {/* Crisp maroon inner border + solid white face */}
             <text
               x="0"
               y="0"
@@ -266,11 +248,11 @@ export function GoldBallPrizeIcon({
               fontSize="38.5"
               fontWeight="900"
               fill="#FFFFFF"
-              stroke="url(#maroonMetallicBorder)"
-              strokeWidth="5.6"
+              stroke="#801028"
+              strokeWidth="4.2"
               strokeLinejoin="round"
               paintOrder="stroke"
-              style={{ textShadow: "none", WebkitTextStroke: "0px transparent" }}
+              style={{ textShadow: "none", filter: "none", WebkitTextStroke: "0px transparent" }}
               fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
             >
               {label}
@@ -355,64 +337,17 @@ export function SlotSymbolArt({
               <stop offset="0%" stopColor="#FFFBEB" />
               <stop offset="30%" stopColor="#FDE047" />
               <stop offset="68%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#B45309" />
+              <stop offset="100%" stopColor="#D97706" />
             </linearGradient>
-            <linearGradient id="wild3dSub" gradientUnits="userSpaceOnUse" x1="0" y1="53" x2="0" y2="68">
+            <linearGradient id="wild3dSub" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="70">
               <stop offset="0%" stopColor="#FFFBEB" />
               <stop offset="32%" stopColor="#FDE047" />
               <stop offset="70%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#B45309" />
+              <stop offset="100%" stopColor="#D97706" />
             </linearGradient>
-            {/* Ground contact shadow rendered strictly behind all lettering */}
-            <radialGradient id="wildGroundShadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#000000" stopOpacity="0.45" />
-              <stop offset="62%" stopColor="#000000" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-            </radialGradient>
           </defs>
 
-          {/* Ground contact & drop shadow strictly BEHIND all lettering */}
-          <g aria-hidden="true">
-            <ellipse cx="50" cy="74.5" rx="43" ry="5" fill="url(#wildGroundShadow)" />
-            <text
-              x="50"
-              y="45.5"
-              textAnchor="middle"
-              textLength="86"
-              lengthAdjust="spacingAndGlyphs"
-              fontSize="36"
-              fontWeight="900"
-              fill="#000000"
-              stroke="#000000"
-              strokeWidth="5"
-              strokeLinejoin="round"
-              paintOrder="stroke"
-              opacity="0.24"
-              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-            >
-              WILD
-            </text>
-            <text
-              x="50"
-              y="71.2"
-              textAnchor="middle"
-              textLength="86"
-              lengthAdjust="spacingAndGlyphs"
-              fontSize="16.5"
-              fontWeight="900"
-              fill="#000000"
-              stroke="#000000"
-              strokeWidth="4.2"
-              strokeLinejoin="round"
-              paintOrder="stroke"
-              opacity="0.24"
-              fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
-            >
-              FREE GAMES
-            </text>
-          </g>
-
-          {/* WILD: 3D beveled extrusion + bright front face (86px width) */}
+          {/* WILD: 3D orangish extrusion (#D95B00 / #FF7A00) angled downward toward center seam */}
           <text
             x="50"
             y="43.5"
@@ -421,9 +356,9 @@ export function SlotSymbolArt({
             lengthAdjust="spacingAndGlyphs"
             fontSize="36"
             fontWeight="900"
-            fill="#451A03"
-            stroke="#1C1917"
-            strokeWidth="4.2"
+            fill="#D95B00"
+            stroke="#9A3412"
+            strokeWidth="3.8"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -438,9 +373,9 @@ export function SlotSymbolArt({
             lengthAdjust="spacingAndGlyphs"
             fontSize="36"
             fontWeight="900"
-            fill="#92400E"
-            stroke="#292524"
-            strokeWidth="3.4"
+            fill="#FF7A00"
+            stroke="#D95B00"
+            strokeWidth="3"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -456,7 +391,7 @@ export function SlotSymbolArt({
             fontSize="36"
             fontWeight="900"
             fill="url(#wild3dGold)"
-            stroke="#451A03"
+            stroke="#B45309"
             strokeWidth="2.2"
             strokeLinejoin="round"
             paintOrder="stroke"
@@ -465,18 +400,18 @@ export function SlotSymbolArt({
             WILD
           </text>
 
-          {/* FREE GAMES: 3D beveled extrusion + uniform-color front face (exact same 86px width) */}
+          {/* FREE GAMES: 3D orangish extrusion (#D95B00 / #FF7A00) angled upward toward center seam (no dark ground shadow) */}
           <text
             x="50"
-            y="69.5"
+            y="64.2"
             textAnchor="middle"
             textLength="86"
             lengthAdjust="spacingAndGlyphs"
             fontSize="16.5"
             fontWeight="900"
-            fill="#451A03"
-            stroke="#1C1917"
-            strokeWidth="3.4"
+            fill="#D95B00"
+            stroke="#9A3412"
+            strokeWidth="3.2"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -485,15 +420,15 @@ export function SlotSymbolArt({
           </text>
           <text
             x="50"
-            y="67.5"
+            y="66.3"
             textAnchor="middle"
             textLength="86"
             lengthAdjust="spacingAndGlyphs"
             fontSize="16.5"
             fontWeight="900"
-            fill="#92400E"
-            stroke="#292524"
-            strokeWidth="2.8"
+            fill="#FF7A00"
+            stroke="#D95B00"
+            strokeWidth="2.6"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -502,15 +437,15 @@ export function SlotSymbolArt({
           </text>
           <text
             x="50"
-            y="65.8"
+            y="68.4"
             textAnchor="middle"
             textLength="86"
             lengthAdjust="spacingAndGlyphs"
             fontSize="16.5"
             fontWeight="900"
             fill="url(#wild3dSub)"
-            stroke="#451A03"
-            strokeWidth="1.6"
+            stroke="#B45309"
+            strokeWidth="1.9"
             strokeLinejoin="round"
             paintOrder="stroke"
             fontFamily="ui-sans-serif, system-ui, -apple-system, sans-serif"

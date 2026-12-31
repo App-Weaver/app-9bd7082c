@@ -128,22 +128,22 @@ export const SYMBOL_LABELS: Record<SymbolId | "MIXED_7" | "MIXED_BAR", string> =
  * - HIGH_DENOM (5c & 10c): looser base reels & bonus triggers -> ~93.5% RTP
  */
 const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
-  // Reel 1 (55 stops: 1 WILD, 2 stacks of 3 consecutive GOLD_COIN -> ~89.5% RTP)
+  // Reel 1 (52 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN -> ~89.25% RTP)
   [
     "WILD",
     "LEMON", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
     "RED7", "RED7", "RED7", "ORANGE", "LEMON",
-    "BAR3", "BAR3", "WATERMELON", "ORANGE", "PLUM",
+    "BAR3", "BAR3", "BAR3", "ORANGE", "PLUM",
     "LEMON", "ORANGE", "BAR1", "BAR1", "PLUM",
     "RED7", "RED7", "LEMON", "WATERMELON", "ORANGE",
     "BLUE7BAR", "BLUE7BAR", "PLUM", "LEMON", "ORANGE",
-    "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR2", "BAR2",
+    "PLUM", "LEMON", "ORANGE", "BAR2", "BAR2",
     "WATERMELON", "ORANGE", "LEMON", "BAR3", "LEMON",
     "BAR1", "BAR1", "ORANGE", "WATERMELON", "PLUM",
-    "PLUM", "RED7", "ORANGE", "LEMON", "PLUM",
-    "ORANGE", "LEMON", "PLUM", "ORANGE", "WATERMELON",
+    "PLUM", "RED7", "RED7", "LEMON", "PLUM",
+    "ORANGE", "LEMON",
   ],
-  // Reel 2 (55 stops: 2 WILDs, 2 stacks of 3 consecutive GOLD_COIN)
+  // Reel 2 (52 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "ORANGE", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -153,12 +153,12 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "RED7", "RED7", "ORANGE", "LEMON", "PLUM",
     "WILD", "PLUM", "ORANGE", "LEMON", "WATERMELON",
     "BLUE7BAR", "BLUE7BAR", "LEMON", "ORANGE", "PLUM",
-    "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR3", "BAR3",
+    "LEMON", "ORANGE", "PLUM", "BAR3", "BAR3",
     "LEMON", "ORANGE", "PLUM", "WATERMELON", "LEMON",
     "PLUM", "RED7", "ORANGE", "PLUM", "LEMON",
-    "ORANGE", "WATERMELON", "LEMON", "PLUM", "ORANGE",
+    "ORANGE", "WATERMELON",
   ],
-  // Reel 3 (55 stops: 2 WILDs, 2 stacks of 3 consecutive GOLD_COIN)
+  // Reel 3 (52 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "PLUM", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -168,12 +168,12 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "BAR2", "BAR2", "PLUM", "ORANGE", "WATERMELON",
     "WILD", "LEMON", "PLUM", "ORANGE", "WATERMELON",
     "BAR2", "BAR2", "ORANGE", "LEMON", "PLUM",
-    "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BLUE7BAR", "BLUE7BAR",
+    "ORANGE", "PLUM", "LEMON", "BLUE7BAR", "BLUE7BAR",
     "ORANGE", "PLUM", "LEMON", "WATERMELON", "ORANGE",
     "LEMON", "RED7", "LEMON", "PLUM", "ORANGE",
-    "PLUM", "WATERMELON", "ORANGE", "LEMON", "PLUM",
+    "PLUM", "WATERMELON",
   ],
-  // Reel 4 (55 stops: 2 WILDs, 2 stacks of 3 consecutive GOLD_COIN)
+  // Reel 4 (52 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "LEMON", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -183,12 +183,12 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "RED7", "RED7", "LEMON", "ORANGE", "PLUM",
     "WILD", "ORANGE", "LEMON", "WATERMELON", "PLUM",
     "RED7", "RED7", "RED7", "ORANGE", "LEMON",
-    "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR1", "BAR1",
+    "PLUM", "LEMON", "ORANGE", "BAR1", "BAR1",
     "PLUM", "LEMON", "ORANGE", "WATERMELON", "PLUM",
     "ORANGE", "RED7", "ORANGE", "LEMON", "PLUM",
-    "PLUM", "ORANGE", "LEMON", "WATERMELON", "PLUM",
+    "PLUM", "ORANGE",
   ],
-  // Reel 5 (55 stops: 1 WILD, 2 stacks of 3 consecutive GOLD_COIN)
+  // Reel 5 (52 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "ORANGE", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -197,16 +197,16 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "ORANGE", "PLUM", "BAR3", "BAR3", "WATERMELON",
     "BAR2", "BAR2", "ORANGE", "LEMON", "PLUM",
     "BLUE7BAR", "BLUE7BAR", "ORANGE", "PLUM", "LEMON",
-    "GOLD_COIN", "GOLD_COIN", "GOLD_COIN", "BAR2", "BAR2",
+    "LEMON", "PLUM", "ORANGE", "BAR2", "BAR2",
     "WATERMELON", "ORANGE", "LEMON", "BAR1", "ORANGE",
     "BAR1", "BAR1", "LEMON", "WATERMELON", "PLUM",
     "ORANGE", "RED7", "LEMON", "PLUM", "ORANGE",
-    "LEMON", "PLUM", "ORANGE", "LEMON", "WATERMELON",
+    "LEMON", "PLUM",
   ],
 ];
 
 const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
-  // Reel 1 (56 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN -> ~93.5% RTP)
+  // Reel 1 (62 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN -> ~93.25% RTP)
   [
     "WILD",
     "LEMON", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -220,8 +220,9 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "BAR1", "BAR1", "ORANGE", "WATERMELON", "PLUM",
     "ORANGE", "RED7", "RED7", "LEMON", "PLUM",
     "ORANGE", "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON",
+    "PLUM", "ORANGE", "LEMON", "WATERMELON", "PLUM", "ORANGE",
   ],
-  // Reel 2 (57 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
+  // Reel 2 (63 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "ORANGE", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -235,8 +236,9 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "LEMON", "ORANGE", "PLUM", "WATERMELON", "LEMON",
     "ORANGE", "RED7", "RED7", "PLUM", "LEMON",
     "WATERMELON", "ORANGE", "PLUM", "LEMON", "ORANGE", "PLUM", "LEMON",
+    "ORANGE", "PLUM", "LEMON", "WATERMELON", "ORANGE", "PLUM",
   ],
-  // Reel 3 (56 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
+  // Reel 3 (62 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "PLUM", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -250,8 +252,9 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "ORANGE", "PLUM", "LEMON", "WATERMELON", "ORANGE",
     "PLUM", "RED7", "RED7", "PLUM", "ORANGE",
     "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON", "PLUM",
+    "LEMON", "PLUM", "ORANGE", "WATERMELON", "LEMON", "PLUM",
   ],
-  // Reel 4 (57 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
+  // Reel 4 (63 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "LEMON", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -265,8 +268,9 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "PLUM", "LEMON", "ORANGE", "WATERMELON", "PLUM",
     "LEMON", "RED7", "RED7", "LEMON", "PLUM",
     "ORANGE", "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON", "PLUM",
+    "LEMON", "ORANGE", "PLUM", "WATERMELON", "LEMON", "ORANGE",
   ],
-  // Reel 5 (56 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN)
+  // Reel 5 (62 stops: 1 WILD, 1 stack of 3 consecutive GOLD_COIN)
   [
     "WILD",
     "ORANGE", "GOLD_COIN", "GOLD_COIN", "GOLD_COIN",
@@ -280,6 +284,7 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "BAR1", "BAR1", "LEMON", "WATERMELON", "PLUM",
     "ORANGE", "RED7", "RED7", "PLUM", "ORANGE",
     "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON", "PLUM",
+    "ORANGE", "LEMON", "PLUM", "WATERMELON", "ORANGE", "LEMON",
   ],
 ];
 
@@ -296,12 +301,14 @@ export interface TopPrizeCell {
   /** Locked credits value for credit spheres/MINI/MINOR; 0 for MAJOR (uses live progressive) */
   credits: number;
   label: string;
+  /** Optional bet multiple (0.5..100) for credit spheres */
+  betMultiple?: number;
 }
 
-/** Dynamically generated mini prize reel for a single Top Prize Matrix space */
-export type SpacePrizeReel = TopPrizeCell[];
+/** Dynamically generated mini prize reel for a single Top Prize Matrix space (Bonus Spheres + blank black stops) */
+export type SpacePrizeReel = (TopPrizeCell | null)[];
 
-export const PRIZE_REEL_STOPS = 10;
+export const PRIZE_REEL_STOPS = 12;
 
 export interface ReelCell {
   symbol: SymbolId;
@@ -406,82 +413,102 @@ export function getMinorCents(denomCents: DenomCents): number {
 
 export function getFreeGamesAward(wildCount: number, isFreeGames: boolean): number {
   if (isFreeGames) {
-    if (wildCount >= 5) return 18;
-    if (wildCount === 4) return 13;
+    if (wildCount >= 5) return 38;
+    if (wildCount === 4) return 18;
     if (wildCount === 3) return 8;
     if (wildCount === 2) return 5;
     return 0;
   }
-  if (wildCount >= 5) return 18;
-  if (wildCount === 4) return 13;
+  if (wildCount >= 5) return 38;
+  if (wildCount === 4) return 18;
   if (wildCount === 3) return 8;
   return 0;
 }
 
 /**
- * FIXED Denomination Top Matrix Credit Pools (NEVER scaled by bet multiplier M!)
- * - 1c & 2c: 50, 100, 150, 200, 250, 500, 750 (+ max-1 high balls: 1000, 2500, 5000)
- * - 5c & 10c: 25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 500 (+ max-1 high ball: 1000 ONLY)
+ * Top Matrix Bet-Multiple Credit Pools (50-Credit Base Bet * Multiplier M = 1x, 2x, 3x, 5x, 10x):
+ *  - 0.5x (5c & 10c ONLY): 25, 50, 75, 125, 250
+ *  - 1x..20x (All Denoms): 1x, 1.5x, 2x, 2.5x, 3x, 4x, 5x, 10x, 20x
+ *  - 50x & 100x (All Denoms, Max 1 each across all 15 reels): 50x = 2500*M, 100x = 5000*M
+ * Strict 1x floor on 1c & 2c (no 0.5x). 5c & 10c roll 0.5x through 100x.
  */
-const POOL_LOW_DENOM_WEIGHTED: readonly { credits: number; weight: number; kind: "SMALL" | "MEDIUM" }[] = [
-  { credits: 50, weight: 30, kind: "SMALL" },
-  { credits: 100, weight: 25, kind: "SMALL" },
-  { credits: 150, weight: 18, kind: "SMALL" },
-  { credits: 200, weight: 11, kind: "MEDIUM" },
-  { credits: 250, weight: 8, kind: "MEDIUM" },
-  { credits: 500, weight: 5, kind: "MEDIUM" },
-  { credits: 750, weight: 3, kind: "MEDIUM" },
-];
-
-const POOL_HIGH_DENOM_WEIGHTED: readonly { credits: number; weight: number; kind: "SMALL" | "MEDIUM" }[] = [
-  { credits: 25, weight: 18, kind: "SMALL" },
-  { credits: 50, weight: 16, kind: "SMALL" },
-  { credits: 75, weight: 14, kind: "SMALL" },
-  { credits: 100, weight: 13, kind: "SMALL" },
-  { credits: 125, weight: 10, kind: "SMALL" },
-  { credits: 150, weight: 8, kind: "SMALL" },
-  { credits: 175, weight: 6, kind: "MEDIUM" },
-  { credits: 200, weight: 5, kind: "MEDIUM" },
-  { credits: 225, weight: 4, kind: "MEDIUM" },
-  { credits: 250, weight: 3.5, kind: "MEDIUM" },
-  { credits: 500, weight: 2.5, kind: "MEDIUM" },
-];
-
-const HIGH_CREDITS_LOW_DENOM: readonly { credits: number; weight: number }[] = [
-  { credits: 1000, weight: 14 },
-  { credits: 2500, weight: 5 },
-  { credits: 5000, weight: 3 },
-];
-
-const HIGH_CREDITS_HIGH_DENOM: readonly { credits: number; weight: number }[] = [
-  { credits: 1000, weight: 22 },
-];
-
-function getHighCreditEntries(denomCents: DenomCents) {
-  return denomCents >= 5 ? HIGH_CREDITS_HIGH_DENOM : HIGH_CREDITS_LOW_DENOM;
+interface BetMultiplePoolEntry {
+  betMultiple: number;
+  weight: number;
+  kind: "SMALL" | "MEDIUM";
 }
 
-function rollLowMidCreditCell(denomCents: DenomCents): TopPrizeCell {
-  const pool = denomCents >= 5 ? POOL_HIGH_DENOM_WEIGHTED : POOL_LOW_DENOM_WEIGHTED;
+const POOL_LOW_DENOM_MULTIPLES: readonly BetMultiplePoolEntry[] = [
+  { betMultiple: 1, weight: 38, kind: "SMALL" },
+  { betMultiple: 1.5, weight: 26, kind: "SMALL" },
+  { betMultiple: 2, weight: 18, kind: "SMALL" },
+  { betMultiple: 2.5, weight: 11, kind: "SMALL" },
+  { betMultiple: 3, weight: 8, kind: "MEDIUM" },
+  { betMultiple: 4, weight: 5, kind: "MEDIUM" },
+  { betMultiple: 5, weight: 3.2, kind: "MEDIUM" },
+  { betMultiple: 10, weight: 1.1, kind: "MEDIUM" },
+  { betMultiple: 20, weight: 0.35, kind: "MEDIUM" },
+];
+
+const POOL_HIGH_DENOM_MULTIPLES: readonly BetMultiplePoolEntry[] = [
+  { betMultiple: 0.5, weight: 46, kind: "SMALL" },
+  { betMultiple: 1, weight: 28, kind: "SMALL" },
+  { betMultiple: 1.5, weight: 14, kind: "SMALL" },
+  { betMultiple: 2, weight: 8, kind: "SMALL" },
+  { betMultiple: 2.5, weight: 4.5, kind: "SMALL" },
+  { betMultiple: 3, weight: 3, kind: "MEDIUM" },
+  { betMultiple: 4, weight: 2, kind: "MEDIUM" },
+  { betMultiple: 5, weight: 1.2, kind: "MEDIUM" },
+  { betMultiple: 10, weight: 0.4, kind: "MEDIUM" },
+  { betMultiple: 20, weight: 0.12, kind: "MEDIUM" },
+];
+
+const CAPPED_HIGH_MULTIPLES: readonly { betMultiple: 50 | 100; weight: number }[] = [
+  { betMultiple: 50, weight: 16 },
+  { betMultiple: 100, weight: 6 },
+];
+
+function buildCreditPrizeCell(
+  betMultiple: number,
+  betMult: BetMultiplier,
+  kind: "SMALL" | "MEDIUM" | "HIGH",
+): TopPrizeCell {
+  const credits = Math.round(BASE_CREDITS_PER_BET * betMult * betMultiple);
+  return { kind, credits, label: `${credits}`, betMultiple };
+}
+
+function is50xCell(cell: TopPrizeCell | null | undefined, betMult: BetMultiplier): boolean {
+  if (!cell) return false;
+  return cell.betMultiple === 50 || (cell.kind === "HIGH" && cell.credits === 2500 * betMult);
+}
+
+function is100xCell(cell: TopPrizeCell | null | undefined, betMult: BetMultiplier): boolean {
+  if (!cell) return false;
+  return cell.betMultiple === 100 || (cell.kind === "HIGH" && cell.credits === 5000 * betMult);
+}
+
+function rollLowMidCreditCell(denomCents: DenomCents, betMult: BetMultiplier): TopPrizeCell {
+  const pool = denomCents >= 5 ? POOL_HIGH_DENOM_MULTIPLES : POOL_LOW_DENOM_MULTIPLES;
   let totalWeight = 0;
   for (const entry of pool) totalWeight += entry.weight;
   let r = Math.random() * totalWeight;
   for (const entry of pool) {
     r -= entry.weight;
     if (r <= 0) {
-      return { kind: entry.kind, credits: entry.credits, label: `${entry.credits}` };
+      return buildCreditPrizeCell(entry.betMultiple, betMult, entry.kind);
     }
   }
   const fallback = pool[0];
-  return { kind: fallback.kind, credits: fallback.credits, label: `${fallback.credits}` };
+  return buildCreditPrizeCell(fallback.betMultiple, betMult, fallback.kind);
 }
 
-function rollHighCreditCell(
-  denomCents: DenomCents,
-  usedHighCredits: ReadonlySet<number>,
+function rollCappedHighCreditCell(
+  betMult: BetMultiplier,
+  has50x: boolean,
+  has100x: boolean,
 ): TopPrizeCell | null {
-  const available = getHighCreditEntries(denomCents).filter(
-    (e) => !usedHighCredits.has(e.credits),
+  const available = CAPPED_HIGH_MULTIPLES.filter(
+    (e) => (e.betMultiple === 50 && !has50x) || (e.betMultiple === 100 && !has100x),
   );
   if (available.length === 0) return null;
   let totalWeight = 0;
@@ -490,29 +517,29 @@ function rollHighCreditCell(
   for (const e of available) {
     r -= e.weight;
     if (r <= 0) {
-      return { kind: "HIGH", credits: e.credits, label: `${e.credits}` };
+      return buildCreditPrizeCell(e.betMultiple, betMult, "HIGH");
     }
   }
   const fb = available[0];
-  return { kind: "HIGH", credits: fb.credits, label: `${fb.credits}` };
+  return buildCreditPrizeCell(fb.betMultiple, betMult, "HIGH");
 }
 
 /**
  * Per-1,000 open-spot linear multiplier-scaled weights:
- *   MINI = 12 * M, MINOR = 5 * M, MAJOR = 1 * M, Low/Mid Credits = 200, High Credits = 22, remainder = Blank
+ *   MINI = 12 * M, MINOR = 5 * M, MAJOR = 1 * M, Low/Mid Credits = 200, High (50x/100x) = 3, remainder = Blank
  */
 export const OPEN_SPOT_TOTAL_WEIGHT = 1000;
 export const OPEN_SPOT_LOW_MID_WEIGHT = 200;
-export const OPEN_SPOT_HIGH_WEIGHT = 22;
+export const OPEN_SPOT_HIGH_WEIGHT = 3;
 export const OPEN_SPOT_MINI_BASE = 12;
 export const OPEN_SPOT_MINOR_BASE = 5;
 export const OPEN_SPOT_MAJOR_BASE = 1;
 
 /**
  * Populate all 15 squares of the Top Prize Matrix (grid[col][row]) for a new spin.
- * Uses FIXED denomination credit pools (never scaled by betMult) and linear M-scaled jackpot odds.
- * Enforces at most ONE of each jackpot (MINI, MINOR, MAJOR) and
- * at most ONE of each allowed high-value credit sphere (1000/2500/5000 on 1c/2c; 1000 only on 5c/10c).
+ * Uses 50-credit base bet * M credit pools (1x floor on 1c/2c; 0.5x..100x on 5c/10c).
+ * Enforces at most ONE 50x, ONE 100x, ONE MINI, ONE MINOR, and ONE MAJOR across all 15 spots.
+ * Never places GRAND in the Top Matrix.
  */
 export function generateTopMatrix(
   betMult: BetMultiplier,
@@ -522,7 +549,8 @@ export function generateTopMatrix(
   let hasMajor = false;
   let hasMinor = false;
   let hasMini = false;
-  const usedHighCredits = new Set<number>();
+  let has50x = false;
+  let has100x = false;
 
   // Visit cells in randomized order so special spheres are evenly distributed across all 15 spots
   const flatIndices = Array.from({ length: 15 }, (_, i) => i);
@@ -532,16 +560,11 @@ export function generateTopMatrix(
   }
 
   const cellsByIdx: TopPrizeCell[] = new Array(15);
-  // Triggering spots represent ~5-6 spheres; keep per-spot jackpot chance aligned with 1000-weight table
-  // so triggering + respin combined hits MAJOR at ~0.71% * M per bonus.
   for (const idx of flatIndices) {
     const wMajor = hasMajor ? 0 : OPEN_SPOT_MAJOR_BASE * M * 0.165;
     const wMinor = hasMinor ? 0 : OPEN_SPOT_MINOR_BASE * M * 0.165;
     const wMini = hasMini ? 0 : OPEN_SPOT_MINI_BASE * M * 0.165;
-    const availableHighs = getHighCreditEntries(denomCents).filter(
-      (e) => !usedHighCredits.has(e.credits),
-    );
-    const wHigh = availableHighs.length > 0 ? OPEN_SPOT_HIGH_WEIGHT : 0;
+    const wHigh = !has50x || !has100x ? OPEN_SPOT_HIGH_WEIGHT : 0;
     const wLowMid = OPEN_SPOT_LOW_MID_WEIGHT;
     const totalW = wMajor + wMinor + wMini + wHigh + wLowMid;
 
@@ -565,14 +588,15 @@ export function generateTopMatrix(
     }
     r -= wMini;
     if (wHigh > 0 && r < wHigh) {
-      const high = rollHighCreditCell(denomCents, usedHighCredits);
+      const high = rollCappedHighCreditCell(betMult, has50x, has100x);
       if (high) {
-        usedHighCredits.add(high.credits);
+        if (high.betMultiple === 50) has50x = true;
+        if (high.betMultiple === 100) has100x = true;
         cellsByIdx[idx] = high;
         continue;
       }
     }
-    cellsByIdx[idx] = rollLowMidCreditCell(denomCents);
+    cellsByIdx[idx] = rollLowMidCreditCell(denomCents, betMult);
   }
 
   const matrix: TopPrizeCell[][] = [];
@@ -712,12 +736,13 @@ export function spinReelStops(
 }
 
 /**
- * Dynamically generate an individual visual prize reel for every [col][row] space
- * whenever a new Top Prize Matrix (Hold & Spin) bonus game begins.
- * Uses FIXED denomination credit pools (never scaled by betMult) and strictly enforces
- * across all 15 reels combined (including locked triggering spaces):
- *  - At most ONE of each jackpot: MINI, MINOR, MAJOR
- *  - At most ONE of each allowed high-value credit sphere (1000/2500/5000 on 1c/2c; 1000 only on 5c/10c)
+ * Dynamically generate 15 independent virtual reel strips (1 per square cell)
+ * containing Bonus Spheres AND blank black stops (`null`) whenever a Top Matrix bonus starts.
+ * Enforces across all 15 reels combined (including locked triggering spaces):
+ *  - At most ONE 50x sphere
+ *  - At most ONE 100x sphere
+ *  - At most ONE MINI (1000 cr), ONE MINOR (5000 cr), ONE MAJOR ($500.00+ progressive)
+ *  - Never places GRAND in the Top Matrix
  */
 export function generateDynamicSpacePrizeReels(
   betMult: BetMultiplier,
@@ -728,7 +753,8 @@ export function generateDynamicSpacePrizeReels(
   let boardHasMajor = false;
   let boardHasMinor = false;
   let boardHasMini = false;
-  const boardHighCredits = new Set<number>();
+  let boardHas50x = false;
+  let boardHas100x = false;
 
   const unlockedCoords: [number, number][] = [];
   for (let c = 0; c < 5; c++) {
@@ -738,7 +764,8 @@ export function generateDynamicSpacePrizeReels(
         if (cell?.kind === "MAJOR") boardHasMajor = true;
         else if (cell?.kind === "MINOR") boardHasMinor = true;
         else if (cell?.kind === "MINI") boardHasMini = true;
-        else if (cell?.kind === "HIGH") boardHighCredits.add(cell.credits);
+        else if (is50xCell(cell, betMult)) boardHas50x = true;
+        else if (is100xCell(cell, betMult)) boardHas100x = true;
       } else {
         unlockedCoords.push([c, r]);
       }
@@ -774,22 +801,18 @@ export function generateDynamicSpacePrizeReels(
       label: "MINI",
     });
   }
-
-  for (const entry of getHighCreditEntries(denomCents)) {
-    if (!boardHighCredits.has(entry.credits)) {
-      assignToRandomUnlocked(0.38, {
-        kind: "HIGH",
-        credits: entry.credits,
-        label: `${entry.credits}`,
-      });
-    }
+  if (!boardHas50x) {
+    assignToRandomUnlocked(0.22, buildCreditPrizeCell(50, betMult, "HIGH"));
+  }
+  if (!boardHas100x) {
+    assignToRandomUnlocked(0.12, buildCreditPrizeCell(100, betMult, "HIGH"));
   }
 
   const reels: SpacePrizeReel[][] = [];
   for (let col = 0; col < 5; col++) {
     const colReels: SpacePrizeReel[] = [];
     for (let row = 0; row < 3; row++) {
-      const strip: TopPrizeCell[] = [];
+      const strip: (TopPrizeCell | null)[] = [];
       if (locked[col][row]) {
         strip.push(currentTopMatrix[col][row]);
       } else {
@@ -799,13 +822,15 @@ export function generateDynamicSpacePrizeReels(
             strip.push(item);
           }
         }
-      }
-
-      while (strip.length < PRIZE_REEL_STOPS) {
-        strip.push(rollLowMidCreditCell(denomCents));
-      }
-
-      if (!locked[col][row]) {
+        // Populate remaining stops with ~5 Bonus Spheres and ~7 blank black stops (null)
+        const targetSpheres = 5;
+        while (strip.length < targetSpheres) {
+          strip.push(rollLowMidCreditCell(denomCents, betMult));
+        }
+        while (strip.length < PRIZE_REEL_STOPS) {
+          strip.push(null);
+        }
+        // Fisher-Yates shuffle each independent reel strip
         for (let i = strip.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [strip[i], strip[j]] = [strip[j], strip[i]];
@@ -1102,11 +1127,14 @@ function getRespinLandingTaper(
   currentlyLocked: number,
   betMult: BetMultiplier,
   rtpScale = 1,
+  denomCents: DenomCents = 1,
 ): number {
   const respinScale =
     rtpScale >= 1
       ? 1 + (rtpScale - 1) * 0.28
       : Math.max(0.55, 0.55 + 0.45 * rtpScale);
+  const denomAdj =
+    denomCents === 1 ? 0.78 : denomCents === 2 ? 1.0 : denomCents === 5 ? 0.77 : 0.91;
 
   if (currentlyLocked >= 14) {
     // 14 -> 15 (GRAND blackout): scales with M and respinScale, preserving Major-vs-Grand ratio
@@ -1121,7 +1149,7 @@ function getRespinLandingTaper(
   else if (currentlyLocked === 10) base = 0.25;
   else if (currentlyLocked === 11) base = 0.21;
   else if (currentlyLocked === 12) base = 0.175;
-  return Math.min(0.92, base * respinScale);
+  return Math.min(0.92, base * respinScale * denomAdj);
 }
 
 /**
@@ -1148,7 +1176,8 @@ export function runHoldAndSpinStep(
   let majorAlreadyLocked = false;
   let minorAlreadyLocked = false;
   let miniAlreadyLocked = false;
-  const highCreditsLocked = new Set<number>();
+  let has50xAlreadyLocked = false;
+  let has100xAlreadyLocked = false;
 
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
@@ -1158,7 +1187,8 @@ export function runHoldAndSpinStep(
         if (cell?.kind === "MAJOR") majorAlreadyLocked = true;
         else if (cell?.kind === "MINOR") minorAlreadyLocked = true;
         else if (cell?.kind === "MINI") miniAlreadyLocked = true;
-        else if (cell?.kind === "HIGH") highCreditsLocked.add(cell.credits);
+        else if (is50xCell(cell, betMult)) has50xAlreadyLocked = true;
+        else if (is100xCell(cell, betMult)) has100xAlreadyLocked = true;
       }
     }
   }
@@ -1178,15 +1208,13 @@ export function runHoldAndSpinStep(
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
       if (!nextLocked[c][r]) {
-        const taper = getRespinLandingTaper(currentlyLocked, betMult, rtpScale);
+        const taper = getRespinLandingTaper(currentlyLocked, betMult, rtpScale, denomCents);
 
         const wMajor = majorAlreadyLocked ? 0 : OPEN_SPOT_MAJOR_BASE * M * jackpotScale * taper;
         const wMinor = minorAlreadyLocked ? 0 : OPEN_SPOT_MINOR_BASE * M * jackpotScale * taper;
         const wMini = miniAlreadyLocked ? 0 : OPEN_SPOT_MINI_BASE * M * jackpotScale * taper;
-        const availableHighs = getHighCreditEntries(denomCents).filter(
-          (e) => !highCreditsLocked.has(e.credits),
-        );
-        const wHigh = availableHighs.length > 0 ? OPEN_SPOT_HIGH_WEIGHT * taper : 0;
+        const wHigh =
+          !has50xAlreadyLocked || !has100xAlreadyLocked ? OPEN_SPOT_HIGH_WEIGHT * taper : 0;
         const wLowMid = OPEN_SPOT_LOW_MID_WEIGHT * taper;
 
         let roll = Math.random() * OPEN_SPOT_TOTAL_WEIGHT;
@@ -1208,15 +1236,20 @@ export function runHoldAndSpinStep(
             } else {
               roll -= wMini;
               if (wHigh > 0 && roll < wHigh) {
-                const high = rollHighCreditCell(denomCents, highCreditsLocked);
+                const high = rollCappedHighCreditCell(
+                  betMult,
+                  has50xAlreadyLocked,
+                  has100xAlreadyLocked,
+                );
                 if (high) {
                   landed = high;
-                  highCreditsLocked.add(high.credits);
+                  if (high.betMultiple === 50) has50xAlreadyLocked = true;
+                  if (high.betMultiple === 100) has100xAlreadyLocked = true;
                 }
               } else {
                 roll -= wHigh;
                 if (roll < wLowMid) {
-                  landed = rollLowMidCreditCell(denomCents);
+                  landed = rollLowMidCreditCell(denomCents, betMult);
                 }
               }
             }
