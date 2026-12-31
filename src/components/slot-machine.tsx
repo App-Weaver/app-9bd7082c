@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { Settings } from "lucide-react";
 import { slotAudio } from "@/lib/slot-audio";
 import {
   BET_MULTIPLIERS,
@@ -9,6 +10,7 @@ import {
   calculateHoldAndSpinPayout,
   createInitialProgressives,
   createInitialStats,
+  DEFAULT_RTP_SETTINGS,
   DENOMINATIONS,
   formatAmount,
   formatMoney,
@@ -32,6 +34,7 @@ import {
   type LineWin,
   type ProgressiveState,
   type ReelCell,
+  type RtpSettings,
   type SpacePrizeReel,
   type SpinOutcome,
   type SpinStats,
@@ -42,8 +45,10 @@ import {
   createInitialVipMeta,
   getClosestMilestone,
   loadAutoSaveState,
+  loadRtpSettings,
   loadVipMeta,
   saveAutoSaveState,
+  saveRtpSettings,
   saveVipMeta,
   type SavedGameSnapshot,
   type VipMetaProgress,
@@ -51,6 +56,7 @@ import {
 import { DebugDrawer } from "./debug-drawer";
 import { LeaderboardModal } from "./leaderboard-modal";
 import { PaytableModal } from "./paytable-modal";
+import { RtpSettingsModal } from "./rtp-settings-modal";
 import { SaveSlotsModal } from "./save-slots-modal";
 import { GoldBallBadge, GoldBallPrizeIcon, SlotSymbolArt } from "./slot-symbols";
 
@@ -175,7 +181,7 @@ export function SlotMachine() {
     title: string;
     subtitle: string;
     amountCents?: number;
-    isJackpot?: boolean;
+    isMonetary?: boolean;
   } | null>(null);
 
   // Controls & Modals
@@ -184,6 +190,8 @@ export function SlotMachine() {
   const [paytableOpen, setPaytableOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
+  const [rtpSettingsOpen, setRtpSettingsOpen] = useState(false);
+  const [rtpSettings, setRtpSettings] = useState<RtpSettings>(DEFAULT_RTP_SETTINGS);
   const [debugOpen, setDebugOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
@@ -210,6 +218,7 @@ export function SlotMachine() {
     matrix: TopPrizeCell[][];
     wasFreeGame: boolean;
     betCents: number;
+    freeGamesRemainingAfterSpin: number;
   } | null>(null);
   const particleIdRef = useRef(1);
 
@@ -284,6 +293,7 @@ export function SlotMachine() {
     void Promise.resolve().then(() => {
       if (!active) return;
       setVipMeta(loadVipMeta());
+      setRtpSettings(loadRtpSettings());
       const saved = loadAutoSaveState();
       if (saved) {
         applySnapshot(saved);
@@ -373,6 +383,7 @@ export function SlotMachine() {
       matrix: TopPrizeCell[][],
       wasFreeGame: boolean,
       betCents: number,
+      freeGamesRemainingAfterSpin: number,
     ) => {
       pendingOutcomeRef.current = null;
       setReelSpinning([false, false, false, false, false]);
@@ -383,7 +394,15 @@ export function SlotMachine() {
       setActiveWinIndex(0);
 
       const lineWinCents = outcome.totalLineWinCents;
-      if (lineWinCents > 0) {
+      const nextFreeGamesTotal = wasFreeGame
+        ? Math.round((freeGamesTotalWinCents + lineWinCents) * 100) / 100
+        : freeGamesTotalWinCents;
+
+      if (wasFreeGame) {
+        // Accumulate continuously in the Win meter; defer balance transfer until Free Games conclude
+        setFreeGamesTotalWinCents(nextFreeGamesTotal);
+        setLastWinCents(nextFreeGamesTotal);
+      } else if (lineWinCents > 0) {
         setBalanceCents((prev) => {
           const next = Math.round((prev + lineWinCents) * 100) / 100;
           updateVipMeta((m) => ({
@@ -394,10 +413,9 @@ export function SlotMachine() {
           return next;
         });
         setLastWinCents(lineWinCents);
-        if (wasFreeGame) {
-          setFreeGamesTotalWinCents((prev) => Math.round((prev + lineWinCents) * 100) / 100);
-        }
+      }
 
+      if (lineWinCents > 0) {
         const ratio = lineWinCents / betCents;
         if (ratio >= 10) {
           slotAudio.playWin("big");
@@ -436,7 +454,7 @@ export function SlotMachine() {
         spawnParticles(24);
         setFreeGamesLeft((prev) => prev + outcome.freeGamesAwarded);
         if (!wasFreeGame) {
-          setFreeGamesTotalWinCents(lineWinCents);
+          setFreeGamesTotalWinCents(0);
           setStats((prev) => ({ ...prev, freeGamesTriggers: prev.freeGamesTriggers + 1 }));
           updateVipMeta((m) => ({ ...m, freeGamesCount: m.freeGamesCount + 1 }));
         }
@@ -483,6 +501,34 @@ export function SlotMachine() {
         return;
       }
 
+      // If this was the final Free Game (no retriggers & no Hold & Spin), transfer total accumulated Free Games win to balance
+      const remainingFreeGamesTotal = freeGamesRemainingAfterSpin + outcome.freeGamesAwarded;
+      if (wasFreeGame && remainingFreeGamesTotal === 0) {
+        if (nextFreeGamesTotal > 0) {
+          setBalanceCents((prev) => {
+            const next = Math.round((prev + nextFreeGamesTotal) * 100) / 100;
+            updateVipMeta((m) => ({
+              ...m,
+              highestBalanceCents: Math.max(m.highestBalanceCents, next),
+              biggestSingleWinCents: Math.max(m.biggestSingleWinCents, nextFreeGamesTotal),
+            }));
+            return next;
+          });
+          slotAudio.playWin("big");
+          spawnParticles(28);
+        }
+        setCelebrationOverlay({
+          title: "FREE GAMES COMPLETE!",
+          subtitle: `Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`,
+          amountCents: nextFreeGamesTotal,
+          isMonetary: true,
+        });
+        setStatusBanner(`Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`);
+        schedule(() => setCelebrationOverlay(null), 3000);
+        setPhase("IDLE");
+        return;
+      }
+
       // Status text
       if (outcome.freeGamesAwarded > 0) {
         setStatusBanner(
@@ -502,7 +548,16 @@ export function SlotMachine() {
 
       setPhase("IDLE");
     },
-    [betMult, denomCents, displayMode, schedule, spawnParticles, triggerShake, updateVipMeta],
+    [
+      betMult,
+      denomCents,
+      displayMode,
+      freeGamesTotalWinCents,
+      schedule,
+      spawnParticles,
+      triggerShake,
+      updateVipMeta,
+    ],
   );
 
   // Start a normal, Free Game, or Forced spin
@@ -514,9 +569,10 @@ export function SlotMachine() {
         // Tap-to-skip / slam-stop!
         if (pendingOutcomeRef.current) {
           clearAllTimers();
-          const { outcome, matrix, wasFreeGame, betCents } = pendingOutcomeRef.current;
+          const { outcome, matrix, wasFreeGame, betCents, freeGamesRemainingAfterSpin } =
+            pendingOutcomeRef.current;
           slotAudio.playReelStop(4);
-          finalizeSpinOutcome(outcome, matrix, wasFreeGame, betCents);
+          finalizeSpinOutcome(outcome, matrix, wasFreeGame, betCents, freeGamesRemainingAfterSpin);
         }
         return;
       }
@@ -524,6 +580,7 @@ export function SlotMachine() {
       if (phase !== "IDLE" || holdSpin) return;
 
       const isFG = freeGamesLeft > 0;
+      const freeGamesRemainingAfterSpin = isFG ? Math.max(0, freeGamesLeft - 1) : 0;
       const betCents = getTotalBetCents(denomCents, betMult);
 
       if (!isFG && !forceType && balanceCents < betCents) {
@@ -534,7 +591,7 @@ export function SlotMachine() {
 
       // Deduct wager & grow progressives on base spin
       if (isFG) {
-        setFreeGamesLeft((prev) => Math.max(0, prev - 1));
+        setFreeGamesLeft(freeGamesRemainingAfterSpin);
       } else {
         if (!forceType) {
           setBalanceCents((prev) => Math.round((prev - betCents) * 100) / 100);
@@ -558,18 +615,20 @@ export function SlotMachine() {
       const freshMatrix = generateTopMatrix(betMult, denomCents);
       setTopMatrix(freshMatrix);
       setLineWins([]);
-      setLastWinCents(0);
+      // During Free Games, keep the accumulated Free Games win visible in the main Win meter
+      setLastWinCents(isFG ? freeGamesTotalWinCents : 0);
       setCelebrationOverlay(null);
 
       const outcome = forceType
         ? buildForcedSpin(forceType, denomCents, betMult, isFG)
-        : performSpin(denomCents, betMult, isFG);
+        : performSpin(denomCents, betMult, isFG, rtpSettings);
 
       pendingOutcomeRef.current = {
         outcome,
         matrix: freshMatrix,
         wasFreeGame: isFG,
         betCents,
+        freeGamesRemainingAfterSpin,
       };
 
       setPhase("SPINNING");
@@ -679,7 +738,13 @@ export function SlotMachine() {
 
           if (col === 4) {
             schedule(() => {
-              finalizeSpinOutcome(outcome, freshMatrix, isFG, betCents);
+              finalizeSpinOutcome(
+                outcome,
+                freshMatrix,
+                isFG,
+                betCents,
+                freeGamesRemainingAfterSpin,
+              );
             }, 160);
           }
         }, stopTimes[col]);
@@ -692,8 +757,10 @@ export function SlotMachine() {
       denomCents,
       finalizeSpinOutcome,
       freeGamesLeft,
+      freeGamesTotalWinCents,
       holdSpin,
       phase,
+      rtpSettings,
       schedule,
       updateVipMeta,
     ],
@@ -712,11 +779,21 @@ export function SlotMachine() {
         progressives,
       );
       setProgressives(payout.nextProgressives);
-      setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
-      setLastWinCents(payout.totalCents);
+      const nextFreeGamesTotal = holdSpin.fromFreeGames
+        ? Math.round((freeGamesTotalWinCents + payout.totalCents) * 100) / 100
+        : freeGamesTotalWinCents;
+
       if (holdSpin.fromFreeGames) {
-        setFreeGamesTotalWinCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+        setFreeGamesTotalWinCents(nextFreeGamesTotal);
+        setLastWinCents(nextFreeGamesTotal);
+        if (freeGamesLeft === 0 && nextFreeGamesTotal > 0) {
+          setBalanceCents((prev) => Math.round((prev + nextFreeGamesTotal) * 100) / 100);
+        }
+      } else {
+        setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+        setLastWinCents(payout.totalCents);
       }
+
       setStats((prev) => ({
         ...prev,
         totalWonCents: prev.totalWonCents + payout.totalCents,
@@ -725,7 +802,10 @@ export function SlotMachine() {
       }));
       updateVipMeta((m) => ({
         ...m,
-        highestBalanceCents: Math.max(m.highestBalanceCents, balanceCents + payout.totalCents),
+        highestBalanceCents: Math.max(
+          m.highestBalanceCents,
+          balanceCents + (holdSpin.fromFreeGames ? nextFreeGamesTotal : payout.totalCents),
+        ),
         biggestSingleWinCents: Math.max(m.biggestSingleWinCents, payout.totalCents),
         jackpotsWon: {
           ...m.jackpotsWon,
@@ -740,13 +820,26 @@ export function SlotMachine() {
         title: "GRAND JACKPOT BLACKOUT!",
         subtitle: "ALL 15 SPOTS LOCKED!",
         amountCents: payout.totalCents,
-        isJackpot: true,
+        isMonetary: true,
       });
       setStatusBanner(`GRAND BLACKOUT WON ${formatMoney(payout.totalCents)}!`);
       setPostBonusLocked(holdSpin.locked);
       setHoldSpin(null);
       setPhase("IDLE");
-      schedule(() => setCelebrationOverlay(null), 3200);
+      if (holdSpin.fromFreeGames && freeGamesLeft === 0) {
+        schedule(() => {
+          setCelebrationOverlay({
+            title: "FREE GAMES COMPLETE!",
+            subtitle: `Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`,
+            amountCents: nextFreeGamesTotal,
+            isMonetary: true,
+          });
+          setStatusBanner(`Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`);
+          schedule(() => setCelebrationOverlay(null), 3000);
+        }, 2600);
+      } else {
+        schedule(() => setCelebrationOverlay(null), 3200);
+      }
       return;
     }
 
@@ -760,6 +853,7 @@ export function SlotMachine() {
         holdSpin.prizeReels,
         betMult,
         denomCents,
+        rtpSettings,
       );
       const activeMatrix = step.nextTopMatrix ?? topMatrix;
       if (step.nextTopMatrix) {
@@ -785,11 +879,21 @@ export function SlotMachine() {
           progressives,
         );
         setProgressives(payout.nextProgressives);
-        setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
-        setLastWinCents(payout.totalCents);
+        const nextFreeGamesTotal = holdSpin.fromFreeGames
+          ? Math.round((freeGamesTotalWinCents + payout.totalCents) * 100) / 100
+          : freeGamesTotalWinCents;
+
         if (holdSpin.fromFreeGames) {
-          setFreeGamesTotalWinCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+          setFreeGamesTotalWinCents(nextFreeGamesTotal);
+          setLastWinCents(nextFreeGamesTotal);
+          if (freeGamesLeft === 0 && nextFreeGamesTotal > 0) {
+            setBalanceCents((prev) => Math.round((prev + nextFreeGamesTotal) * 100) / 100);
+          }
+        } else {
+          setBalanceCents((prev) => Math.round((prev + payout.totalCents) * 100) / 100);
+          setLastWinCents(payout.totalCents);
         }
+
         setStats((prev) => ({
           ...prev,
           totalWonCents: prev.totalWonCents + payout.totalCents,
@@ -798,7 +902,10 @@ export function SlotMachine() {
         }));
         updateVipMeta((m) => ({
           ...m,
-          highestBalanceCents: Math.max(m.highestBalanceCents, balanceCents + payout.totalCents),
+          highestBalanceCents: Math.max(
+            m.highestBalanceCents,
+            balanceCents + (holdSpin.fromFreeGames ? nextFreeGamesTotal : payout.totalCents),
+          ),
           biggestSingleWinCents: Math.max(m.biggestSingleWinCents, payout.totalCents),
           jackpotsWon: {
             ...m.jackpotsWon,
@@ -816,17 +923,7 @@ export function SlotMachine() {
           spawnParticles(22);
         }
 
-        const hasAnyJackpot =
-          payout.wonGrand ||
-          payout.wonMajor ||
-          step.nextLocked.some((colArr, c) =>
-            colArr.some(
-              (isL, r) =>
-                isL &&
-                (activeMatrix[c][r].kind === "MINI" || activeMatrix[c][r].kind === "MINOR"),
-            ),
-          );
-
+        // Always display Top Matrix winnings in monetary dollar format with comma separators
         setCelebrationOverlay({
           title: payout.wonGrand
             ? "GRAND PROGRESSIVE WON!"
@@ -835,15 +932,26 @@ export function SlotMachine() {
               : "HOLD & SPIN COMPLETE!",
           subtitle: `${payout.lockedCount} / 15 PRIZES COLLECTED`,
           amountCents: payout.totalCents,
-          isJackpot: hasAnyJackpot,
+          isMonetary: true,
         });
-        setStatusBanner(
-          `HOLD & SPIN WON ${hasAnyJackpot ? formatMoney(payout.totalCents) : formatAmount(payout.totalCents, denomCents, displayMode)}!`,
-        );
+        setStatusBanner(`HOLD & SPIN WON ${formatMoney(payout.totalCents)}!`);
         setPostBonusLocked(step.nextLocked);
         setHoldSpin(null);
         setPhase("IDLE");
-        schedule(() => setCelebrationOverlay(null), 2600);
+        if (holdSpin.fromFreeGames && freeGamesLeft === 0) {
+          schedule(() => {
+            setCelebrationOverlay({
+              title: "FREE GAMES COMPLETE!",
+              subtitle: `Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`,
+              amountCents: nextFreeGamesTotal,
+              isMonetary: true,
+            });
+            setStatusBanner(`Total Free Games Win: ${formatMoney(nextFreeGamesTotal)}`);
+            schedule(() => setCelebrationOverlay(null), 3000);
+          }, 2400);
+        } else {
+          schedule(() => setCelebrationOverlay(null), 2600);
+        }
       } else {
         setHoldSpin({
           ...holdSpin,
@@ -861,10 +969,12 @@ export function SlotMachine() {
     balanceCents,
     betMult,
     denomCents,
-    displayMode,
+    freeGamesLeft,
+    freeGamesTotalWinCents,
     holdSpin,
     phase,
     progressives,
+    rtpSettings,
     schedule,
     spawnParticles,
     topMatrix,
@@ -999,7 +1109,7 @@ export function SlotMachine() {
       ) {
         return;
       }
-      if (paytableOpen || leaderboardOpen || saveSlotsOpen) return;
+      if (paytableOpen || leaderboardOpen || saveSlotsOpen || rtpSettingsOpen) return;
       e.preventDefault();
       if (celebrationOverlay) {
         setCelebrationOverlay(null);
@@ -1019,6 +1129,7 @@ export function SlotMachine() {
     leaderboardOpen,
     paytableOpen,
     phase,
+    rtpSettingsOpen,
     saveSlotsOpen,
     startSpin,
   ]);
@@ -1027,7 +1138,14 @@ export function SlotMachine() {
   const handleSimulate1000 = useCallback(() => {
     if (phase !== "IDLE" || holdSpin) return;
     setIsDebugSession(true);
-    const res = simulateSpinsHeadless(1000, denomCents, betMult, progressives, stats);
+    const res = simulateSpinsHeadless(
+      1000,
+      denomCents,
+      betMult,
+      progressives,
+      stats,
+      rtpSettings,
+    );
     setStats(res.stats);
     setProgressives(res.progressives);
     setBalanceCents((prev) => Math.max(0, Math.round((prev + res.netCents) * 100) / 100));
@@ -1036,7 +1154,7 @@ export function SlotMachine() {
       `SIMULATED 1,000 SPINS • RTP: ${res.simRtpPercent.toFixed(2)}% (NET ${res.netCents >= 0 ? "+" : ""}${formatMoney(res.netCents)})`,
     );
     slotAudio.playClick();
-  }, [betMult, denomCents, holdSpin, phase, progressives, stats]);
+  }, [betMult, denomCents, holdSpin, phase, progressives, rtpSettings, stats]);
 
   const handleForce = useCallback(
     (type: "WILDS_3" | "WILDS_4" | "WILDS_5" | "BALLS_5" | "BALLS_6" | "BLACKOUT_15") => {
@@ -1154,7 +1272,7 @@ export function SlotMachine() {
               </div>
               {celebrationOverlay.amountCents !== undefined && (
                 <div className="mt-2 font-mono text-3xl font-black text-amber-200 drop-shadow-[0_2px_10px_rgba(251,191,36,0.8)] sm:text-4xl">
-                  {celebrationOverlay.isJackpot
+                  {celebrationOverlay.isMonetary
                     ? formatMoney(celebrationOverlay.amountCents)
                     : formatAmount(celebrationOverlay.amountCents, denomCents, displayMode)}
                 </div>
@@ -1227,6 +1345,18 @@ export function SlotMachine() {
 
             {/* Utility Right */}
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  slotAudio.playClick();
+                  setRtpSettingsOpen(true);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-amber-400/40 bg-black/35 text-amber-200 transition hover:bg-emerald-800/70 active:scale-95"
+                aria-label="RTP Settings"
+                title="RTP Settings"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => setMuted((m) => !m)}
@@ -1830,6 +1960,25 @@ export function SlotMachine() {
       />
 
       {/* Modals */}
+      <RtpSettingsModal
+        open={rtpSettingsOpen}
+        onClose={() => setRtpSettingsOpen(false)}
+        rtpSettings={rtpSettings}
+        activeDenom={denomCents}
+        onChange={(next) => {
+          const saved = saveRtpSettings(next);
+          setRtpSettings(saved);
+        }}
+        onReset={() => {
+          slotAudio.playClick();
+          const restored = saveRtpSettings({
+            lowDenom: { ...DEFAULT_RTP_SETTINGS.lowDenom },
+            highDenom: { ...DEFAULT_RTP_SETTINGS.highDenom },
+          });
+          setRtpSettings(restored);
+          setStatusBanner("RTP SETTINGS RESET TO CASINO DEFAULTS!");
+        }}
+      />
       <PaytableModal open={paytableOpen} onClose={() => setPaytableOpen(false)} />
       <SaveSlotsModal
         open={saveSlotsOpen}

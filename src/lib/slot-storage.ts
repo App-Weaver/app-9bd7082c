@@ -1,14 +1,17 @@
 "use client";
 
-import type {
-  BetMultiplier,
-  DenomCents,
-  LineWin,
-  ProgressiveState,
-  ReelCell,
-  SpacePrizeReel,
-  SpinStats,
-  TopPrizeCell,
+import {
+  clampRtpRange,
+  DEFAULT_RTP_SETTINGS,
+  type BetMultiplier,
+  type DenomCents,
+  type LineWin,
+  type ProgressiveState,
+  type ReelCell,
+  type RtpSettings,
+  type SpacePrizeReel,
+  type SpinStats,
+  type TopPrizeCell,
 } from "./slot-engine";
 
 export interface LocalLeaderboardEntry {
@@ -364,4 +367,53 @@ export function getClosestMilestone(meta: VipMetaProgress): MilestoneItem {
   }
   incomplete.sort((a, b) => b.current / b.target - a.current / a.target);
   return incomplete[0];
+}
+
+const RTP_SETTINGS_KEY = "mtm_rtp_settings_v1";
+
+export function loadRtpSettings(): RtpSettings {
+  if (typeof window === "undefined") {
+    return {
+      lowDenom: { ...DEFAULT_RTP_SETTINGS.lowDenom },
+      highDenom: { ...DEFAULT_RTP_SETTINGS.highDenom },
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(RTP_SETTINGS_KEY);
+    if (!raw) {
+      return {
+        lowDenom: { ...DEFAULT_RTP_SETTINGS.lowDenom },
+        highDenom: { ...DEFAULT_RTP_SETTINGS.highDenom },
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<RtpSettings>;
+    return {
+      lowDenom: parsed.lowDenom
+        ? clampRtpRange(parsed.lowDenom)
+        : { ...DEFAULT_RTP_SETTINGS.lowDenom },
+      highDenom: parsed.highDenom
+        ? clampRtpRange(parsed.highDenom)
+        : { ...DEFAULT_RTP_SETTINGS.highDenom },
+    };
+  } catch {
+    return {
+      lowDenom: { ...DEFAULT_RTP_SETTINGS.lowDenom },
+      highDenom: { ...DEFAULT_RTP_SETTINGS.highDenom },
+    };
+  }
+}
+
+export function saveRtpSettings(settings: RtpSettings): RtpSettings {
+  const normalized: RtpSettings = {
+    lowDenom: clampRtpRange(settings.lowDenom),
+    highDenom: clampRtpRange(settings.highDenom),
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RTP_SETTINGS_KEY, JSON.stringify(normalized));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return normalized;
 }

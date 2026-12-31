@@ -603,16 +603,111 @@ export function getPrizeCellCents(
   return cell.credits * denomCents;
 }
 
+export const RTP_MIN_BOUND = 50.0;
+export const RTP_MAX_BOUND = 500.0;
+
+export interface RtpRange {
+  min: number;
+  max: number;
+}
+
+export interface RtpSettings {
+  lowDenom: RtpRange; // 1c & 2c
+  highDenom: RtpRange; // 5c & 10c
+}
+
+export const DEFAULT_RTP_SETTINGS: RtpSettings = {
+  lowDenom: { min: 88.0, max: 90.5 },
+  highDenom: { min: 92.0, max: 94.5 },
+};
+
+export function clampRtpRange(range: RtpRange): RtpRange {
+  const safeMin = Number.isFinite(range.min) ? range.min : RTP_MIN_BOUND;
+  const safeMax = Number.isFinite(range.max) ? range.max : RTP_MAX_BOUND;
+  const min = Math.round(Math.min(RTP_MAX_BOUND, Math.max(RTP_MIN_BOUND, safeMin)) * 10) / 10;
+  const max = Math.round(Math.min(RTP_MAX_BOUND, Math.max(min, safeMax)) * 10) / 10;
+  return { min, max };
+}
+
+export function getActiveRtpRange(
+  denomCents: DenomCents,
+  settings: RtpSettings = DEFAULT_RTP_SETTINGS,
+): RtpRange {
+  return denomCents >= 5 ? settings.highDenom : settings.lowDenom;
+}
+
+export function getTargetRtpPercent(
+  denomCents: DenomCents,
+  settings: RtpSettings = DEFAULT_RTP_SETTINGS,
+): number {
+  const range = getActiveRtpRange(denomCents, settings);
+  return Math.round(((range.min + range.max) / 2) * 10) / 10;
+}
+
+export function getRtpScale(
+  denomCents: DenomCents,
+  settings: RtpSettings = DEFAULT_RTP_SETTINGS,
+): number {
+  const baseline = denomCents >= 5 ? 93.25 : 89.25;
+  const target = getTargetRtpPercent(denomCents, settings);
+  return target / baseline;
+}
+
+function getStopRichness(strip: readonly SymbolId[], stop: number): number {
+  const len = strip.length;
+  let richness = 0;
+  for (let row = 0; row < 3; row++) {
+    const sym = strip[(stop + row) % len];
+    if (sym === "WILD") richness += 1.4;
+    else if (sym === "RED7") richness += 0.65;
+    else if (sym === "GOLD_COIN") richness += 0.55;
+    else if (sym === "BLUE7BAR") richness += 0.45;
+    else if (sym === "BAR3") richness += 0.3;
+    else if (sym === "BAR2" || sym === "BAR1") richness += 0.15;
+  }
+  return richness;
+}
+
+function pickWeightedStop(strip: readonly SymbolId[], rtpScale: number): number {
+  const len = strip.length;
+  if (Math.abs(rtpScale - 1) < 0.005) {
+    return Math.floor(Math.random() * len);
+  }
+  let totalWeight = 0;
+  const weights: number[] = new Array(len);
+  const boostFactor = rtpScale > 1 ? Math.pow(rtpScale - 1, 0.85) * 1.65 : 0;
+  const tightenFactor = rtpScale < 1 ? (1 - rtpScale) * 0.55 : 0;
+
+  for (let s = 0; s < len; s++) {
+    const richness = getStopRichness(strip, s);
+    const w =
+      rtpScale > 1
+        ? 1 + richness * boostFactor
+        : Math.max(0.08, 1 - richness * tightenFactor);
+    weights[s] = w;
+    totalWeight += w;
+  }
+
+  let roll = Math.random() * totalWeight;
+  for (let s = 0; s < len; s++) {
+    roll -= weights[s];
+    if (roll <= 0) return s;
+  }
+  return len - 1;
+}
+
 export function spinReelStops(
   denomCents: DenomCents = 5,
+  rtpSettings: RtpSettings = DEFAULT_RTP_SETTINGS,
 ): [number, number, number, number, number] {
   const strips = getReelStripsForDenom(denomCents);
+  const rtpScale = getRtpScale(denomCents, rtpSettings);
   return [
-    Math.floor(Math.random() * strips[0].length),
-    Math.floor(Math.random() * strips[1].length),
-    Math.floor(Math.random() * strips[2].length),
-    Math.floor(Math.random() * strips[3].length),
-    Math.floor(Math.random() * strips[4].length),
+    pickWeightedStop(strips[0], rtpScale),
+    pickWeightedStop(strips[1], rtpScale),
+    pickWeightedStop(strips[2], rtpScale),
+    pickWeightedStop(strips[3], rtpScale),
+    pickWeightedStop(strips[4], rtpScale),
   ];
 }
 
@@ -937,8 +1032,9 @@ export function performSpin(
   denomCents: DenomCents,
   betMult: BetMultiplier,
   isFreeGames: boolean,
+  rtpSettings: RtpSettings = DEFAULT_RTP_SETTINGS,
 ): SpinOutcome {
-  const stops = spinReelStops(denomCents);
+  const stops = spinReelStops(denomCents, rtpSettings);
   const grid = buildGridFromStops(stops, isFreeGames, denomCents);
   return evaluateSpinGrid(stops, grid, denomCents, betMult, isFreeGames);
 }
@@ -1002,17 +1098,30 @@ export function buildForcedSpin(
  * Spots 11-15 are tapered so GRAND hits ~0.04% * M per bonus (~1 in 2,500 at 1x; ~1 in 250 at 10x),
  * while MAJOR hits ~0.71% * M per bonus (~1 in 140 at 1x; ~1 in 14 at 10x) -> ~17-18 Majors per Grand.
  */
-function getRespinLandingTaper(currentlyLocked: number, betMult: BetMultiplier): number {
-  if (currentlyLocked <= 6) return 0.54;
-  if (currentlyLocked === 7) return 0.46;
-  if (currentlyLocked === 8) return 0.38;
-  if (currentlyLocked === 9) return 0.31;
-  if (currentlyLocked === 10) return 0.25;
-  if (currentlyLocked === 11) return 0.21;
-  if (currentlyLocked === 12) return 0.175;
-  if (currentlyLocked === 13) return 0.145;
-  // 14 -> 15 (GRAND blackout): scales linearly with M so GRAND is ~0.04% * M
-  return Math.min(0.95, 0.036 * betMult);
+function getRespinLandingTaper(
+  currentlyLocked: number,
+  betMult: BetMultiplier,
+  rtpScale = 1,
+): number {
+  const respinScale =
+    rtpScale >= 1
+      ? 1 + (rtpScale - 1) * 0.28
+      : Math.max(0.55, 0.55 + 0.45 * rtpScale);
+
+  if (currentlyLocked >= 14) {
+    // 14 -> 15 (GRAND blackout): scales with M and respinScale, preserving Major-vs-Grand ratio
+    return Math.min(0.95, 0.036 * betMult * respinScale);
+  }
+
+  let base = 0.145;
+  if (currentlyLocked <= 6) base = 0.54;
+  else if (currentlyLocked === 7) base = 0.46;
+  else if (currentlyLocked === 8) base = 0.38;
+  else if (currentlyLocked === 9) base = 0.31;
+  else if (currentlyLocked === 10) base = 0.25;
+  else if (currentlyLocked === 11) base = 0.21;
+  else if (currentlyLocked === 12) base = 0.175;
+  return Math.min(0.92, base * respinScale);
 }
 
 /**
@@ -1027,12 +1136,14 @@ export function runHoldAndSpinStep(
   _prizeReels?: SpacePrizeReel[][],
   betMult: BetMultiplier = 1,
   denomCents: DenomCents = 1,
+  rtpSettings: RtpSettings = DEFAULT_RTP_SETTINGS,
 ): {
   newBalls: [number, number][];
   nextLocked: boolean[][];
   nextTopMatrix: TopPrizeCell[][] | undefined;
   totalLocked: number;
 } {
+  const rtpScale = getRtpScale(denomCents, rtpSettings);
   let currentlyLocked = 0;
   let majorAlreadyLocked = false;
   let minorAlreadyLocked = false;
@@ -1067,7 +1178,7 @@ export function runHoldAndSpinStep(
   for (let c = 0; c < 5; c++) {
     for (let r = 0; r < 3; r++) {
       if (!nextLocked[c][r]) {
-        const taper = getRespinLandingTaper(currentlyLocked, betMult);
+        const taper = getRespinLandingTaper(currentlyLocked, betMult, rtpScale);
 
         const wMajor = majorAlreadyLocked ? 0 : OPEN_SPOT_MAJOR_BASE * M * jackpotScale * taper;
         const wMinor = minorAlreadyLocked ? 0 : OPEN_SPOT_MINOR_BASE * M * jackpotScale * taper;
@@ -1188,6 +1299,7 @@ function resolveHoldAndSpinHeadless(
   denomCents: DenomCents,
   betMult: BetMultiplier,
   progressives: ProgressiveState,
+  rtpSettings: RtpSettings = DEFAULT_RTP_SETTINGS,
 ): { totalCents: number; nextProgressives: ProgressiveState } {
   let locked: boolean[][] = Array.from({ length: 5 }, (_, c) =>
     Array.from({ length: 3 }, (_, r) => grid[c][r].hasGoldBall),
@@ -1203,7 +1315,14 @@ function resolveHoldAndSpinHeadless(
 
   let respins = 3;
   while (respins > 0 && lockedCount < 15) {
-    const step = runHoldAndSpinStep(locked, activeMatrix, prizeReels, betMult, denomCents);
+    const step = runHoldAndSpinStep(
+      locked,
+      activeMatrix,
+      prizeReels,
+      betMult,
+      denomCents,
+      rtpSettings,
+    );
     locked = step.nextLocked;
     if (step.nextTopMatrix) {
       activeMatrix = step.nextTopMatrix;
@@ -1230,6 +1349,7 @@ export function simulateSpinsHeadless(
   betMult: BetMultiplier,
   initialProgressives: ProgressiveState,
   initialStats: SpinStats,
+  rtpSettings: RtpSettings = DEFAULT_RTP_SETTINGS,
 ): {
   stats: SpinStats;
   progressives: ProgressiveState;
@@ -1256,7 +1376,7 @@ export function simulateSpinsHeadless(
     };
 
     const topMatrix = generateTopMatrix(betMult, denomCents);
-    const outcome = performSpin(denomCents, betMult, false);
+    const outcome = performSpin(denomCents, betMult, false, rtpSettings);
     let roundWinCents = outcome.totalLineWinCents;
 
     if (outcome.totalLineWinCents > 0) {
@@ -1273,6 +1393,7 @@ export function simulateSpinsHeadless(
         denomCents,
         betMult,
         progressives,
+        rtpSettings,
       );
       progressives = hs.nextProgressives;
       stats.holdAndSpinWonCents += hs.totalCents;
@@ -1289,7 +1410,7 @@ export function simulateSpinsHeadless(
         remaining--;
         safety++;
         const fgMatrix = generateTopMatrix(betMult, denomCents);
-        const fgOutcome = performSpin(denomCents, betMult, true);
+        const fgOutcome = performSpin(denomCents, betMult, true, rtpSettings);
         fgTotal += fgOutcome.totalLineWinCents;
 
         if (fgOutcome.freeGamesAwarded > 0) {
@@ -1303,6 +1424,7 @@ export function simulateSpinsHeadless(
             denomCents,
             betMult,
             progressives,
+            rtpSettings,
           );
           progressives = hs.nextProgressives;
           stats.holdAndSpinWonCents += hs.totalCents;
