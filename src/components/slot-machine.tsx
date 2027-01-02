@@ -220,6 +220,7 @@ export function SlotMachine() {
     freeGamesRemainingAfterSpin: number;
   } | null>(null);
   const particleIdRef = useRef(1);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
   const clearAllTimers = useCallback(() => {
     for (const t of timersRef.current) clearTimeout(t);
@@ -1015,6 +1016,67 @@ export function SlotMachine() {
     startSpin,
     totalBetCents,
   ]);
+
+  // Keep screen awake (best-effort, silent) strictly while Auto-spin is active
+  // (including Free Games and Hold & Spin rounds that Auto-spin plays through).
+  // Releases immediately when Auto-spin stops or the page is hidden/unmounted.
+  useEffect(() => {
+    const releaseWakeLock = () => {
+      const sentinel = wakeLockRef.current;
+      wakeLockRef.current = null;
+      if (sentinel) {
+        sentinel.release().catch(() => {});
+      }
+    };
+
+    if (!autoSpin) {
+      releaseWakeLock();
+      return;
+    }
+
+    let cancelled = false;
+
+    const requestWakeLock = () => {
+      if (cancelled || typeof document === "undefined" || document.visibilityState !== "visible") {
+        return;
+      }
+      if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+      const wl = (
+        navigator as Navigator & {
+          wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+        }
+      ).wakeLock;
+      if (!wl) return;
+      wl.request("screen")
+        .then((sentinel) => {
+          if (cancelled) {
+            sentinel.release().catch(() => {});
+          } else {
+            wakeLockRef.current = sentinel;
+          }
+        })
+        .catch(() => {
+          // Silent best-effort: never prompt, block, or warn if unsupported/rejected
+        });
+    };
+
+    requestWakeLock();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        requestWakeLock();
+      } else {
+        releaseWakeLock();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      releaseWakeLock();
+    };
+  }, [autoSpin]);
 
   const getCurrentSnapshot = useCallback((): SavedGameSnapshot => {
     return {

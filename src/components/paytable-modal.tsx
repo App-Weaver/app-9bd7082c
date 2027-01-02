@@ -148,7 +148,6 @@ export function PaytableModal({
               </div>
             </div>
             <div className="flex gap-3 font-mono text-xs text-amber-300">
-              <span>3× {MIXED_7_PAYS[3]}</span>
               <span>4× {MIXED_7_PAYS[4]}</span>
               <span>5× {MIXED_7_PAYS[5]}</span>
             </div>
@@ -165,7 +164,6 @@ export function PaytableModal({
               </div>
             </div>
             <div className="flex gap-3 font-mono text-xs text-amber-300">
-              <span>3× {MIXED_BAR_PAYS[3]}</span>
               <span>4× {MIXED_BAR_PAYS[4]}</span>
               <span>5× {MIXED_BAR_PAYS[5]}</span>
             </div>

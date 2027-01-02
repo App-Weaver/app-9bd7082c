@@ -94,14 +94,12 @@ export const PAYTABLE: Record<SymbolId, Partial<Record<2 | 3 | 4 | 5, number>>> 
   LEMON: { 3: 5, 4: 15, 5: 50 },
 };
 
-export const MIXED_7_PAYS: Record<3 | 4 | 5, number> = {
-  3: 25,
+export const MIXED_7_PAYS: Record<4 | 5, number> = {
   4: 65,
   5: 225,
 };
 
-export const MIXED_BAR_PAYS: Record<3 | 4 | 5, number> = {
-  3: 5,
+export const MIXED_BAR_PAYS: Record<4 | 5, number> = {
   4: 15,
   5: 45,
 };
@@ -141,7 +139,7 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "WATERMELON", "ORANGE", "LEMON", "BAR3", "LEMON",
     "BAR1", "BAR1", "ORANGE", "WATERMELON", "PLUM",
     "PLUM", "RED7", "RED7", "LEMON", "PLUM",
-    "ORANGE", "LEMON",
+    "ORANGE", "RED7",
   ],
   // Reel 2 (52 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
@@ -155,7 +153,7 @@ const REEL_STRIPS_LOW_DENOM: readonly (readonly SymbolId[])[] = [
     "BLUE7BAR", "BLUE7BAR", "LEMON", "ORANGE", "PLUM",
     "LEMON", "ORANGE", "PLUM", "BAR3", "BAR3",
     "LEMON", "ORANGE", "PLUM", "WATERMELON", "LEMON",
-    "PLUM", "RED7", "ORANGE", "PLUM", "LEMON",
+    "PLUM", "RED7", "ORANGE", "PLUM", "RED7",
     "ORANGE", "WATERMELON",
   ],
   // Reel 3 (52 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
@@ -220,7 +218,7 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "BAR1", "BAR1", "ORANGE", "WATERMELON", "PLUM",
     "ORANGE", "RED7", "RED7", "LEMON", "PLUM",
     "ORANGE", "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON",
-    "PLUM", "ORANGE", "LEMON", "WATERMELON", "PLUM", "ORANGE",
+    "PLUM", "ORANGE", "RED7", "WATERMELON", "PLUM", "ORANGE",
   ],
   // Reel 2 (63 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
@@ -236,7 +234,7 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "LEMON", "ORANGE", "PLUM", "WATERMELON", "LEMON",
     "ORANGE", "RED7", "RED7", "PLUM", "LEMON",
     "WATERMELON", "ORANGE", "PLUM", "LEMON", "ORANGE", "PLUM", "LEMON",
-    "ORANGE", "PLUM", "LEMON", "WATERMELON", "ORANGE", "PLUM",
+    "ORANGE", "PLUM", "RED7", "WATERMELON", "ORANGE", "PLUM",
   ],
   // Reel 3 (62 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
@@ -252,7 +250,7 @@ const REEL_STRIPS_HIGH_DENOM: readonly (readonly SymbolId[])[] = [
     "ORANGE", "PLUM", "LEMON", "WATERMELON", "ORANGE",
     "PLUM", "RED7", "RED7", "PLUM", "ORANGE",
     "WATERMELON", "LEMON", "PLUM", "ORANGE", "LEMON", "PLUM",
-    "LEMON", "PLUM", "ORANGE", "WATERMELON", "LEMON", "PLUM",
+    "LEMON", "PLUM", "ORANGE", "WATERMELON", "RED7", "PLUM",
   ],
   // Reel 4 (63 stops: 2 WILDs, 1 stack of 3 consecutive GOLD_COIN)
   [
@@ -927,14 +925,14 @@ export function evaluatePayline(
     }
   }
 
-  // 3. Mixed 7s (Red 7, 7 w/ Bar, Wilds — 3+ required)
+  // 3. Mixed 7s (Red 7, 7 w/ Bar, Wilds — 4+ required)
   let sevenCount = 0;
   for (let c = 0; c < 5; c++) {
     if (syms[c] === "WILD" || SEVEN_SYMBOLS.has(syms[c])) sevenCount++;
     else break;
   }
-  if (sevenCount >= 3) {
-    const baseCr = MIXED_7_PAYS[sevenCount as 3 | 4 | 5];
+  if (sevenCount >= 4) {
+    const baseCr = MIXED_7_PAYS[sevenCount as 4 | 5];
     if (baseCr > bestBaseCredits) {
       bestBaseCredits = baseCr;
       bestSymbol = "MIXED_7";
@@ -942,14 +940,14 @@ export function evaluatePayline(
     }
   }
 
-  // 4. Mixed Bars (1-Bar, 2-Bar, 3-Bar, 7 w/ Bar, Wilds — 3+ required)
+  // 4. Mixed Bars (1-Bar, 2-Bar, 3-Bar, 7 w/ Bar, Wilds — 4+ required)
   let barCount = 0;
   for (let c = 0; c < 5; c++) {
     if (syms[c] === "WILD" || BAR_SYMBOLS.has(syms[c])) barCount++;
     else break;
   }
-  if (barCount >= 3) {
-    const baseCr = MIXED_BAR_PAYS[barCount as 3 | 4 | 5];
+  if (barCount >= 4) {
+    const baseCr = MIXED_BAR_PAYS[barCount as 4 | 5];
     if (baseCr > bestBaseCredits) {
       bestBaseCredits = baseCr;
       bestSymbol = "MIXED_BAR";
